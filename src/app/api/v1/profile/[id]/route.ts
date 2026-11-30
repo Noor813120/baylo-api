@@ -1,3 +1,4 @@
+import { REVIEW_TAG_LABEL, cleanReviewTags } from "@/lib/review-tags"
 import { lastSeenIso } from "@/lib/presence"
 import { NextRequest } from "next/server"
 import { z } from "zod"
@@ -203,7 +204,7 @@ export async function GET(
   const reviews = await prisma.review.findMany({
     where: { revieweeId: id },
     select: {
-      id: true, rating: true, comment: true, createdAt: true, tradeId: true,
+      id: true, rating: true, comment: true, tags: true, createdAt: true, tradeId: true,
       reviewer: { select: { id: true, name: true, avatar: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -275,6 +276,8 @@ export async function GET(
         stars: stats.stars,
         /** Badges earned in all, shown on the profile or not. */
         achievements: stats.achievements,
+        // Review tags given to this person, most-given first (1 Dec 2026).
+        reviewTags: stats.reviewTags,
         followers: user._count.followers,
         following: user._count.following,
         /**
@@ -295,7 +298,8 @@ export async function GET(
         followsYou: theirs?.status === "ACCEPTED",
       },
       items: page.map((r) => v1Item(r as unknown as V1ItemRow, viewerId, access)),
-      reviews,
+      // Tags as codes with their words (1 Dec 2026), like the reviews route.
+      reviews: reviews.map((r) => ({ ...r, tags: cleanReviewTags(r.tags).map((t) => ({ tag: t, label: REVIEW_TAG_LABEL[t] })) })),
       displayedAchievements,
     },
     { nextCursor },

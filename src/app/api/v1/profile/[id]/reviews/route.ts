@@ -1,3 +1,4 @@
+import { REVIEW_TAG_LABEL, cleanReviewTags } from "@/lib/review-tags"
 import { NextRequest } from "next/server"
 import { z } from "zod"
 import { resolveSession } from "@/lib/api-auth"
@@ -52,6 +53,7 @@ export async function GET(
         id: true,
         rating: true,
         comment: true,
+        tags: true,
         createdAt: true,
         reviewer: { select: { id: true, name: true, avatar: true, subscriptions: SUBSCRIPTION_SELECT } },
         trade: {
@@ -94,6 +96,8 @@ export async function GET(
           id: review.id,
           rating: review.rating,
           comment: review.comment,
+          // Codes and their words, so the phone compiles neither in.
+          tags: cleanReviewTags(review.tags).map((t) => ({ tag: t, label: REVIEW_TAG_LABEL[t] })),
           createdAt: review.createdAt,
           reviewer: {
             id: review.reviewer.id,

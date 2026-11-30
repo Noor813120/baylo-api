@@ -1033,6 +1033,10 @@ model Review {
   id        String   @id @default(cuid())
   rating    Int
   comment   String?  @db.Text
+  /// Quick tags picked with the stars (1 Dec 2026, owner-approved): codes from
+  /// REVIEW_TAGS in @/lib/review-tags, never free text. Empty for every review
+  /// written before the column, whose tags (if any) sit in the comment.
+  tags      String[] @default([])
   createdAt DateTime @default(now())
 
   reviewerId String
