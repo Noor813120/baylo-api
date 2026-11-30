@@ -72,9 +72,20 @@ export async function GET(req: NextRequest) {
   // a second groupBy. The filter chips need it and the whole table is in hand.
   const cities = [...new Set(rows.map((r) => r.city))].sort()
 
+  // Live listings offered at each hub, for the count on its map pin
+  // (30 Nov 2026, no schema change). One grouped query over the join table.
+  const listingRows = rows.length === 0
+    ? []
+    : await prisma.itemSafeZone.groupBy({
+        by: ["hubId"],
+        where: { hubId: { in: rows.map((r) => r.id) }, item: { status: "AVAILABLE", moderationHiddenAt: null } },
+        _count: { _all: true },
+      })
+  const listings = new Map(listingRows.map((r) => [r.hubId, r._count._all]))
+
   return ok(
     {
-      hubs: (rows as SafeZoneHubRow[]).map(v1Hub),
+      hubs: (rows as SafeZoneHubRow[]).map((r) => ({ ...v1Hub(r), listingCount: listings.get(r.id) ?? 0 })),
       cities,
     },
     {

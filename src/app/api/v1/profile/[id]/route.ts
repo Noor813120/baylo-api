@@ -2,6 +2,7 @@ import { NextRequest } from "next/server"
 import { z } from "zod"
 import { resolveSession } from "@/lib/api-auth"
 import prisma from "@/lib/prisma"
+import { loadProfileStats } from "@/lib/profile-stats"
 import { expirePerishableItems } from "@/lib/perishable"
 import { preciseAccessItemIds } from "@/lib/item-visibility"
 import { blockDirection } from "@/lib/blocking"
@@ -121,7 +122,7 @@ export async function GET(
   // 404 here matches resolveSession(), which refuses to authenticate one.
   if (!user || user.deletedAt) return notFound("Profile not found")
 
-  const [tiers, idVerified, displayedAchievements] = await Promise.all([
+  const [tiers, idVerified, displayedAchievements, stats] = await Promise.all([
     loadTrustTiers(prisma, [{ id: user.id, rating: user.rating }]),
     isIdVerified(user.id),
     prisma.$queryRaw<Array<{
@@ -143,6 +144,8 @@ export async function GET(
         AND ua."displayOrder" IS NOT NULL
       ORDER BY ua."displayOrder" ASC, ua."unlockedAt" DESC
     `,
+    // Star split bars and the badge total (30 Nov 2026). See profile-stats.
+    loadProfileStats(user.id),
   ])
 
   // ── 1b ── an organisation's completed trades, counted from the trades.
@@ -263,6 +266,10 @@ export async function GET(
         // trades here would be a sixth query for a number already stored.
         completedTrades: user.totalTrades,
         reviews: user._count.reviewsReceived,
+        /** Reviews per star over all of them: { "5": 3, "4": 1, ... }. */
+        stars: stats.stars,
+        /** Badges earned in all, shown on the profile or not. */
+        achievements: stats.achievements,
         followers: user._count.followers,
         following: user._count.following,
         /**

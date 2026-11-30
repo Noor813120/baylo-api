@@ -119,9 +119,16 @@ export async function GET(req: NextRequest) {
       ? (() => {
           const dLat = radiusKm / 111.32
           const dLng = radiusKm / (111.32 * Math.max(0.01, Math.cos((lat * Math.PI) / 180)))
+          const latIn = { gte: lat - dLat, lte: lat + dLat }
+          const lngIn = { gte: lng - dLng, lte: lng + dLng }
+          // "Near me" (30 Nov 2026): a listing is near when its pickup point
+          // OR one of its Safe Hubs is in the box. Most listings have hubs and
+          // no pickup point, so pickup alone left the filter nearly empty.
           return {
-            pickupLat: { gte: lat - dLat, lte: lat + dLat },
-            pickupLng: { gte: lng - dLng, lte: lng + dLng },
+            OR: [
+              { pickupLat: latIn, pickupLng: lngIn },
+              { safeZones: { some: { hub: { latitude: latIn, longitude: lngIn } } } },
+            ],
           }
         })()
       : undefined
@@ -147,7 +154,7 @@ export async function GET(req: NextRequest) {
         }
       : {}
 
-  const baseWhere = {
+  const filterWhere = {
     status: "AVAILABLE" as const,
     ...visibleItemWhere(viewerId),
     // `in` for one category as well as several: Prisma emits `= ?` for a
@@ -187,7 +194,6 @@ export async function GET(req: NextRequest) {
           ],
         }
       : {}),
-    ...(box ?? {}),
     // The Organizations pill. A predicate on the OWNER's discriminator column,
     // which is why that column is stored rather than derived -- see the note on
     // User.isOrgAccount. `organization: { isNot: null }` would say the same
@@ -225,6 +231,10 @@ export async function GET(req: NextRequest) {
         }
       : {}),
   }
+
+  // The box is its own AND entry: it is an OR (pickup or a hub), and the
+  // search filter already uses the top-level OR.
+  const baseWhere = box ? { AND: [filterWhere, box] } : filterWhere
 
   const selection = {
     ...V1_ITEM_SELECT,

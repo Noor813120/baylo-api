@@ -3,6 +3,7 @@ import { NextRequest } from "next/server"
 import { z } from "zod"
 import { resolveSession } from "@/lib/api-auth"
 import prisma from "@/lib/prisma"
+import { loadProfileStats } from "@/lib/profile-stats"
 import { getLeafRank, TASK_ORDER, TASK_REWARDS } from "@/lib/task-constants"
 import {
   computeImpactData, computeGreenScore, computeTier, KG_CO2_PER_TREE,
@@ -117,6 +118,8 @@ export async function GET(req: NextRequest) {
     _count: { id: true },
   })
   const countFor = (s: string) => statusCounts.find((r) => r.status === s)?._count.id ?? 0
+  // Star split bars and the badge total (30 Nov 2026). See profile-stats.
+  const stats = await loadProfileStats(viewerId)
 
   // ── 3 ── the shelf itself: both tabs' worth, newest first.
   const itemRows = await prisma.item.findMany({
@@ -277,6 +280,10 @@ export async function GET(req: NextRequest) {
         valueRejected: countFor("VALUE_REJECTED"),
         completedTrades: trades.length,
         reviews: user._count.reviewsReceived,
+        /** Reviews per star over all of them: { "5": 3, "4": 1, ... }. */
+        stars: stats.stars,
+        /** Badges earned in all, shown or not. */
+        achievements: stats.achievements,
         followers: user._count.followers,
         following: user._count.following,
       },
