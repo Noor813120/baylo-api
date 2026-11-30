@@ -802,6 +802,15 @@ model Trade {
   safeZoneHubId String?
   safeZoneHub   SafeZoneHub? @relation("MeetupClaim", fields: [safeZoneHubId], references: [id], onDelete: Restrict)
 
+  /// WHY IT WAS CALLED OFF (1 Dec 2026, owner-approved): a code from
+  /// TRADE_CANCEL_REASONS in @/lib/cancel-reasons, never free text, set with
+  /// status CANCELLED. Null for every trade cancelled before the column and
+  /// for a cancel that gave none.
+  cancelReason String? @db.VarChar(32)
+  /// Who called it off, as a side rather than a user id (the same argument as
+  /// meetupProposedBySender below): true the sender, false the receiver.
+  cancelledBySender Boolean?
+
   /// ── THE MEETUP PLAN ───────────────────────────────────────────────────────
   ///
   /// Where and when the parties have ARRANGED to meet. This is a different fact

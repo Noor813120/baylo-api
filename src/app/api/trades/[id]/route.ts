@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server"
 import { resolveSession } from "@/lib/api-auth"
 import prisma from "@/lib/prisma"
+import { cleanCancelReason } from "@/lib/cancel-reasons"
 import { releaseTradeFee } from "@/lib/trade-fee-release"
 import { notifyUser } from "@/lib/realtime"
 import { parseBody, tradeActionSchema } from "@/lib/validation"
 import { legacyParticipantRefusal, resolveTradeParticipant } from "@/lib/trade-participant"
 
 // PATCH /api/trades/[id]
-// body: { action: "cancel" | "hide" }
+// body: { action: "cancel" | "hide", reason?: TRADE_CANCEL_REASONS code }
 // cancel: sets status CANCELLED, frees items if IN_TRADE, notifies other party
 // hide:   RETIRED in schema v2 -> 410. Per-party hiding (Trade.hiddenBySender /
 //         hiddenByReceiver) was only reachable from the web dashboard, never
@@ -26,6 +27,7 @@ export async function PATCH(
     const parsed = await parseBody(req, tradeActionSchema)
     if (!parsed.ok) return parsed.response
     const { action } = parsed.data
+    const reason = cleanCancelReason(parsed.data.reason)
     if (action === "hide") {
       return NextResponse.json({ error: "Hiding trades is no longer supported" }, { status: 410 })
     }
@@ -76,7 +78,7 @@ export async function PATCH(
       const refund = await prisma.$transaction(async (tx) => {
         const moved = await tx.trade.updateMany({
           where: { id: tradeId, status: { in: [...cancellable] } },
-          data: { status: "CANCELLED" },
+          data: { status: "CANCELLED", cancelReason: reason, cancelledBySender: isSender },
         })
         if (moved.count !== 1) return undefined
 

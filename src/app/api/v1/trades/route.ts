@@ -162,6 +162,8 @@ export async function GET(req: NextRequest) {
       // with the first, which is exactly how the offeredLeaves bug happened.
       safeZoneHubId: true,
       safeZoneHub: { select: SAFE_ZONE_HUB_SELECT },
+      cancelReason: true,
+      cancelledBySender: true,
       // The meetup PLAN, on the list rather than behind its own request. The
       // Trades screen already runs three queries to draw itself and an accepted
       // row has to say "Renz suggested Parkmall, Sat 2pm" to be worth tapping;
@@ -417,6 +419,13 @@ export async function GET(req: NextRequest) {
        * unanswered. Nothing on this object awards anything.
        */
       meetup: v1MeetupPlan(t),
+      /*
+       * Why it was called off (1 Dec 2026): a TRADE_CANCEL_REASONS code or
+       * null, and whether the VIEWER is the one who called it off (null when
+       * nobody is recorded). The phone words it from the reader's side.
+       */
+      cancelReason: t.cancelReason ?? null,
+      cancelledByMe: t.cancelledBySender === null ? null : t.cancelledBySender === (t.senderId === viewerId),
       canConfirm,
       codesLive,
       codesExpireAt,
