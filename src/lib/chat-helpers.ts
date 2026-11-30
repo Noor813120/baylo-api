@@ -47,6 +47,7 @@ export function describeMessage(content: string): string {
     case "image": return "Sent an image"
     case "voice": return "Sent a voice message"
     case "shared_post": return "Shared a listing"
+    case "story_reply": return "Replied to a story"
     default: return "Sent a message"
   }
 }
