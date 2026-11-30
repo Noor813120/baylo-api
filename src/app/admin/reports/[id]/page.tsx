@@ -13,6 +13,7 @@ import ModerationActions from "./ModerationActions"
 import ReportImageViewer from "./ReportImageViewer"
 import { ITEM_IMAGES, toImageUrls, type ImagesLike } from "@/lib/item-images"
 import { REPORT, asReport } from "@/lib/report-case"
+import { decodeStoryCaption } from "@/lib/stories"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -340,9 +341,9 @@ export default async function ReportDetailPage({
                       ? "expired"
                       : `live until ${story.expiresAt.toLocaleString()}`}
                 </div>
-                {story.caption && (
+                {decodeStoryCaption(story.caption).caption && (
                   <p style={{ fontSize: 14, lineHeight: 1.6, whiteSpace: "pre-wrap", background: "var(--adm-panel-flat)", padding: 12, borderRadius: 10 }}>
-                    {story.caption}
+                    {decodeStoryCaption(story.caption).caption}
                   </p>
                 )}
                 {story.item ? (
