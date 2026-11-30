@@ -60,6 +60,8 @@ export async function GET(
   })
 
   const { page, nextCursor } = paginate(edges, limit, (edge) => encodeCursor(edge.createdAt, edge.id))
+  // When each follow began, for "New" and "Earlier" on the list (30 Nov 2026).
+  const since = new Map(page.map((edge) => [relationship === "followers" ? edge.follower.id : edge.followee.id, edge.createdAt]))
   const users = page
     .map((edge) => relationship === "followers" ? edge.follower : edge.followee)
     .filter((user) => !user.deletedAt)
@@ -102,6 +104,8 @@ export async function GET(
           status: viewerEdgeByFollowee.get(user.id) ?? "NONE",
         },
         followsYou: followsViewer.has(user.id),
+        /** When this follow began (the Follow row's createdAt). Added 30 Nov 2026. */
+        followedAt: since.get(user.id) ?? null,
       })),
     },
     { nextCursor },
