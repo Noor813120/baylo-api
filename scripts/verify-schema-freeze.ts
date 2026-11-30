@@ -37,10 +37,12 @@ const MODEL_COUNT = 29
 // 20261129200000_photo_embeddings: ItemImage.embedding, Item.similarPhotoPct.
 // 20261201000000_user_cover: User.coverUrl, a person's profile cover photo
 // (owner-approved 1 Dec 2026).
-const LAST_MIGRATION = "20261201000000_user_cover"
-const MIGRATION_FOLDERS = 44
+// 20261201100000_user_last_seen: User.lastSeenAt, for online dots and
+// "Active now" (owner-approved 1 Dec 2026).
+const LAST_MIGRATION = "20261201100000_user_last_seen"
+const MIGRATION_FOLDERS = 45
 const FIELDS: Record<string, number> = {
-  User: 55, Subscription: 7, Suspension: 8, Follow: 8, AuthToken: 10, Item: 37,
+  User: 56, Subscription: 7, Suspension: 8, Follow: 8, AuthToken: 10, Item: 37,
   ItemImage: 6, ItemWantedCategory: 4, Category: 5, Trade: 37, Message: 14,
   Notification: 12, Review: 10, SwapCode: 11, Like: 6, Comment: 10,
   LeafTransaction: 12, ModerationCase: 22, Block: 6, IdVerification: 22,

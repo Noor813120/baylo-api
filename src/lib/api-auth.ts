@@ -70,6 +70,9 @@ async function bearerToken(): Promise<string | null> {
  * `user.name`, `user.email` and `user.image` exactly as a NextAuth session
  * does, so existing `session?.user?.id` guards keep working verbatim.
  */
+/** How often lastSeenAt is restamped. "Active now" means within ONLINE_WINDOW_MS. */
+const LAST_SEEN_EVERY_MS = 60_000
+
 export async function resolveSession(): Promise<AuthSession | null> {
   // Every signed-in route judges brackets, so make sure the active bracket
   // table is fresh (at most one tiny read a minute; never throws). Runs
@@ -110,6 +113,7 @@ async function resolveSessionInner(): Promise<AuthSession | null> {
       select: {
         id: true, name: true, email: true, avatar: true,
         role: true, deletedAt: true, suspensions: activeSuspension(),
+        lastSeenAt: true,
       },
     })
     // A deleted account is not merely absent from listings — it must stop
@@ -121,6 +125,19 @@ async function resolveSessionInner(): Promise<AuthSession | null> {
     // 10:15 for it to take effect. suspensionState() rather than a raw column
     // test, so a suspension that has lapsed lets the user straight back in.
     if (suspensionState(user).suspended) return null
+
+    // ONLINE (1 Dec 2026): stamp lastSeenAt, at most once a minute, so a
+    // request a second costs one write a minute rather than one each. The
+    // WHERE repeats the staleness test, so two requests racing write once.
+    if (!user.lastSeenAt || Date.now() - user.lastSeenAt.getTime() > LAST_SEEN_EVERY_MS) {
+      const now = new Date()
+      await prisma.user
+        .updateMany({
+          where: { id: user.id, OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: new Date(now.getTime() - LAST_SEEN_EVERY_MS) } }] },
+          data: { lastSeenAt: now },
+        })
+        .catch(() => undefined)
+    }
 
     return { user: { id: user.id, name: user.name, email: user.email, image: user.avatar, role: user.role as Role }, sid }
   }

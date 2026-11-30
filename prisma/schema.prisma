@@ -54,6 +54,10 @@ model User {
   /// owner-approved). Uploaded through POST /api/upload like the avatar and
   /// held to isAllowedImageUrl(). Null draws the green cover with Chiggy.
   coverUrl    String?  @db.Text
+  /// When this account last used the app (1 Dec 2026, owner-approved), for
+  /// the green online dot and "Active 2h ago". Stamped by resolveSession() at
+  /// most once a minute; null until the first request after the column landed.
+  lastSeenAt  DateTime?
   bio         String?  @db.Text
   location    String?
 

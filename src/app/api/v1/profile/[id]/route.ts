@@ -1,3 +1,4 @@
+import { lastSeenIso } from "@/lib/presence"
 import { NextRequest } from "next/server"
 import { z } from "zod"
 import { resolveSession } from "@/lib/api-auth"
@@ -80,7 +81,7 @@ export async function GET(
   const user = await prisma.user.findUnique({
     where: { id },
     select: {
-      id: true, name: true, avatar: true, coverUrl: true, bio: true, location: true,
+      id: true, name: true, avatar: true, coverUrl: true, lastSeenAt: true, bio: true, location: true,
       rating: true, totalTrades: true, lifetimeLeaves: true,
       isVerified: true, createdAt: true, deletedAt: true,
       isOrgAccount: true,
@@ -94,6 +95,8 @@ export async function GET(
         select: {
           ...ORG_PUBLIC_SELECT,
           createdAt: true,
+          // A shop is as active as its owner (@/lib/presence).
+          owner: { select: { lastSeenAt: true } },
           // The storefront's own fields. Here and not in ORG_PUBLIC_SELECT,
           // which every listing card pays for -- a card has no use for a
           // banner or a paragraph.
@@ -214,6 +217,7 @@ export async function GET(
         name: user.name,
         avatar: user.avatar,
         coverUrl: user.coverUrl,
+        lastSeenAt: lastSeenIso(user),
         bio: user.bio,
         location: user.location,
         rating: user.rating,
