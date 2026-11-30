@@ -431,14 +431,31 @@ export async function GET(req: NextRequest) {
   const offerCounterparties = offerRows.map((o) => (o.senderId === viewerId ? o.receiver : o.sender))
   // Whose government ID is approved, in one read. Same rule as
   // isIdVerified(): an APPROVED IdVerification row, or the grandfather stamp.
-  const [offerTiers, approvedIds] = await Promise.all([
+  const counterpartyIds = [...new Set(offerCounterparties.map((u) => u.id))]
+  const [offerTiers, approvedIds, sentDone, receivedDone] = await Promise.all([
     loadTrustTiers(prisma, offerCounterparties),
     prisma.idVerification.findMany({
-      where: { userId: { in: offerCounterparties.map((u) => u.id) }, status: "APPROVED" },
+      where: { userId: { in: counterpartyIds }, status: "APPROVED" },
       select: { userId: true },
+    }),
+    // Completed trades per counterparty, counted from Trade rows (the
+    // User.totalTrades counter drifts; see reputation-gate). Two groupBys,
+    // one per side, summed below.
+    prisma.trade.groupBy({
+      by: ["senderId"],
+      where: { status: "COMPLETED", senderId: { in: counterpartyIds } },
+      _count: { _all: true },
+    }),
+    prisma.trade.groupBy({
+      by: ["receiverId"],
+      where: { status: "COMPLETED", receiverId: { in: counterpartyIds } },
+      _count: { _all: true },
     }),
   ])
   const idVerifiedIds = new Set(approvedIds.map((r) => r.userId))
+  const tradeCounts = new Map<string, number>()
+  for (const r of sentDone) tradeCounts.set(r.senderId, (tradeCounts.get(r.senderId) ?? 0) + r._count._all)
+  for (const r of receivedDone) tradeCounts.set(r.receiverId, (tradeCounts.get(r.receiverId) ?? 0) + r._count._all)
 
   const offers = offerRows.map((o) => {
     const isSender = o.senderId === viewerId
@@ -476,6 +493,8 @@ export async function GET(req: NextRequest) {
         // How many reviews that rating is an average of, so the card can say
         // "4.5 · 4 reviews" like the profile header does.
         reviewCount: other._count.reviewsReceived,
+        // Completed trades, so the card can say "12 trades".
+        tradeCount: tradeCounts.get(other.id) ?? 0,
         trustTier: offerTiers.get(other.id) ?? null,
         // Government ID approved: the tier pill carries its checkmark only then.
         idVerified: !!other.idVerifiedGrandfatheredAt || idVerifiedIds.has(other.id),
