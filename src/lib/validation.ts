@@ -567,6 +567,8 @@ export const updateUserSchema = z.object({
   bio: z.string().trim().max(MAX_BIO).optional(),
   location: z.string().trim().max(MAX_LOCATION).optional(),
   avatar: z.string().trim().max(MAX_URL).optional(),
+  /** The profile cover photo; an empty string removes it. */
+  coverUrl: z.string().trim().max(MAX_URL).optional(),
   currentPassword: z.string().max(200).optional(),
   newPassword: passwordSchema.optional(),
 })

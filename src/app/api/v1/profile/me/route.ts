@@ -84,7 +84,7 @@ export async function GET(req: NextRequest) {
   const user = await prisma.user.findUnique({
     where: { id: viewerId },
     select: {
-      id: true, name: true, avatar: true, bio: true, location: true, email: true,
+      id: true, name: true, avatar: true, coverUrl: true, bio: true, location: true, email: true,
       rating: true, totalTrades: true, leaves: true, lifetimeLeaves: true,
       isVerified: true, createdAt: true,
       // Read ONLY to answer "does this account have a password" below. The hash
@@ -254,6 +254,7 @@ export async function GET(req: NextRequest) {
         id: user.id,
         name: user.name,
         avatar: user.avatar,
+        coverUrl: user.coverUrl,
         bio: user.bio,
         location: user.location,
         email: user.email,

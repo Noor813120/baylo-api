@@ -199,6 +199,7 @@ export async function deleteAccount(
         email: tombstoneEmail,
         password: null,
         avatar: null,
+        coverUrl: null,
         bio: null,
         location: null,
         // Personal data like the rest (3 Oct 2026). It was left behind on the

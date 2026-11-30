@@ -50,6 +50,10 @@ model User {
   dateOfBirth DateTime? @db.Date
 
   avatar      String?
+  /// The wide photo across the top of a person's profile (1 Dec 2026,
+  /// owner-approved). Uploaded through POST /api/upload like the avatar and
+  /// held to isAllowedImageUrl(). Null draws the green cover with Chiggy.
+  coverUrl    String?  @db.Text
   bio         String?  @db.Text
   location    String?
 
