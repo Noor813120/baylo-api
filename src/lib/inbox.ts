@@ -146,9 +146,30 @@ export function shopBellWhere(): Prisma.NotificationWhereInput {
   }
 }
 
+/**
+ * The texts a chat message's notification row can carry: the plain one, and
+ * the two a story reply gets (1 Dec 2026) so its push says what happened.
+ * None of them carries the message body.
+ */
+export const CHAT_NOTIFICATION_TEXT = "sent you a message"
+export const STORY_REPLY_TEXT = "replied to your story"
+export const STORY_REACTION_PREFIX = "reacted to your story"
+
+/** Any chat-message notification row (as opposed to a comment or an offer). */
+export function chatMessageNotificationWhere(): Prisma.NotificationWhereInput {
+  return {
+    type: "NEW_MESSAGE",
+    OR: [
+      { message: CHAT_NOTIFICATION_TEXT },
+      { message: STORY_REPLY_TEXT },
+      { message: { startsWith: STORY_REACTION_PREFIX } },
+    ],
+  }
+}
+
 /** Ordinary chat messages live in Messages, not in notification history. */
 export function excludeDirectMessageNotifications(): Prisma.NotificationWhereInput {
-  return { NOT: { type: "NEW_MESSAGE", message: "sent you a message" } }
+  return { NOT: chatMessageNotificationWhere() }
 }
 
 /** The pre-v1 routes' refusal. Same code the v1 envelope carries. */

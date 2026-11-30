@@ -4,7 +4,15 @@ import prisma from "@/lib/prisma"
 import { notifyUser } from "@/lib/realtime"
 import { createMessageSchema, parseBody } from "@/lib/validation"
 import { blockDirection, enforceNotBlocked } from "@/lib/blocking"
-import { legacyOrgRefusal, resolveInbox } from "@/lib/inbox"
+import {
+  CHAT_NOTIFICATION_TEXT,
+  STORY_REACTION_PREFIX,
+  STORY_REPLY_TEXT,
+  chatMessageNotificationWhere,
+  legacyOrgRefusal,
+  resolveInbox,
+} from "@/lib/inbox"
+import { tryParseMsg } from "@/lib/chat-helpers"
 import { clearedAt } from "@/lib/chat-prefs"
 
 // Every handler here reads and writes as `inboxId`: the person, or -- acting
@@ -167,9 +175,8 @@ export async function POST(req: NextRequest) {
       where: {
         userId: receiverId,
         actorId: senderId,
-        type: "NEW_MESSAGE",
-        message: "sent you a message",
         read: false,
+        ...chatMessageNotificationWhere(),
       },
       data: { read: true },
     })
@@ -181,12 +188,26 @@ export async function POST(req: NextRequest) {
     // (Pusher). The bell still hides these rows (excludeDirectMessageNotifications
     // in @/lib/inbox), a muted chat is still filtered in @/lib/push, and the
     // push text is "<name> sent you a message", never the message body.
+    // A story reply (the app's `story_reply` payload) says so instead, and a
+    // reaction carries its emoji: "Aj reacted to your story: ❤️". Still never
+    // the reply's text.
+    const notificationText = (() => {
+      const payload = tryParseMsg(content)
+      if (payload?.type !== "story_reply") return CHAT_NOTIFICATION_TEXT
+      const raw = (payload as { reaction?: unknown }).reaction
+      const reaction = typeof raw === "string" ? raw.trim() : ""
+      // An emoji, not a sentence: short and no letters or digits.
+      if (reaction && reaction.length <= 8 && !/[\p{L}\p{N}]/u.test(reaction)) {
+        return `${STORY_REACTION_PREFIX}: ${reaction}`
+      }
+      return reaction ? STORY_REACTION_PREFIX : STORY_REPLY_TEXT
+    })()
     await prisma.notification.create({
       data: {
         userId: receiverId,
         actorId: senderId,
         type: "NEW_MESSAGE",
-        message: "sent you a message",
+        message: notificationText,
         link: `/dashboard/messages?partner=${encodeURIComponent(senderId)}`,
         entityType: "conversation",
         entityId: senderId,

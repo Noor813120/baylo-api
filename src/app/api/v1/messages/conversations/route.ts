@@ -134,8 +134,8 @@ export async function GET(req: NextRequest) {
       createdAt: true,
       senderId: true,
       systemEventKey: true,
-      sender: { select: { id: true, name: true, avatar: true, subscriptions: SUBSCRIPTION_SELECT } },
-      receiver: { select: { id: true, name: true, avatar: true, subscriptions: SUBSCRIPTION_SELECT } },
+      sender: { select: { id: true, name: true, avatar: true, subscriptions: SUBSCRIPTION_SELECT, isOrgAccount: true, organization: { select: { verificationStatus: true } } } },
+      receiver: { select: { id: true, name: true, avatar: true, subscriptions: SUBSCRIPTION_SELECT, isOrgAccount: true, organization: { select: { verificationStatus: true } } } },
     },
   })
   const byId = new Map(messages.map((m) => [m.id, m]))
@@ -153,6 +153,10 @@ export async function GET(req: NextRequest) {
         partnerAvatar: partner.avatar ?? null,
         // Premium or VIP now: the gold PREMIUM tag beside the name.
         partnerPremium: hasPremiumAccess(partner.subscriptions),
+        // The other side is a shop's account: the SHOP tag in the chat list.
+        // `partnerShopVerified` says whether its business papers were checked.
+        partnerIsShop: partner.isOrgAccount,
+        partnerShopVerified: partner.organization?.verificationStatus === "VERIFIED",
         lastMessageId: message.id,
         content: message.content,
         lastMessageAt: message.createdAt.toISOString(),

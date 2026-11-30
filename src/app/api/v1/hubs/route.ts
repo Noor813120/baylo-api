@@ -74,18 +74,29 @@ export async function GET(req: NextRequest) {
 
   // Live listings offered at each hub, for the count on its map pin
   // (30 Nov 2026, no schema change). One grouped query over the join table.
-  const listingRows = rows.length === 0
-    ? []
-    : await prisma.itemSafeZone.groupBy({
-        by: ["hubId"],
-        where: { hubId: { in: rows.map((r) => r.id) }, item: { status: "AVAILABLE", moderationHiddenAt: null } },
-        _count: { _all: true },
-      })
+  // Completed trades the parties say they met at (the safeZoneHubId claim),
+  // for "N trades here" on the hub card.
+  const hubIds = rows.map((r) => r.id)
+  const [listingRows, tradeRows] = rows.length === 0
+    ? [[], []]
+    : await Promise.all([
+        prisma.itemSafeZone.groupBy({
+          by: ["hubId"],
+          where: { hubId: { in: hubIds }, item: { status: "AVAILABLE", moderationHiddenAt: null } },
+          _count: { _all: true },
+        }),
+        prisma.trade.groupBy({
+          by: ["safeZoneHubId"],
+          where: { status: "COMPLETED", safeZoneHubId: { in: hubIds } },
+          _count: { _all: true },
+        }),
+      ])
   const listings = new Map(listingRows.map((r) => [r.hubId, r._count._all]))
+  const trades = new Map(tradeRows.map((r) => [r.safeZoneHubId, r._count._all]))
 
   return ok(
     {
-      hubs: (rows as SafeZoneHubRow[]).map((r) => ({ ...v1Hub(r), listingCount: listings.get(r.id) ?? 0 })),
+      hubs: (rows as SafeZoneHubRow[]).map((r) => ({ ...v1Hub(r), listingCount: listings.get(r.id) ?? 0, tradeCount: trades.get(r.id) ?? 0 })),
       cities,
     },
     {
