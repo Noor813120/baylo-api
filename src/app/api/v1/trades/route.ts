@@ -214,6 +214,8 @@ export async function GET(req: NextRequest) {
       id: true, offerStatus: true, offeredLeaves: true,
       bridgeFeeLeaves: true, offeredBracket: true, targetBracket: true,
       message: true, createdAt: true, senderId: true, receiverId: true,
+      // A counter-offer's original (1 Dec 2026): what the other side first offered.
+      counterOf: { select: { id: true, offeredItem: { select: { id: true, title: true } } } },
       offeredItem: { select: { id: true, title: true, valueLeaves: true, images: ITEM_IMAGES } },
       requestedItem: { select: ITEM_BRIEF },
       // `rating` rides along for the trust tier; see `offerTiers` below.
@@ -494,6 +496,14 @@ export async function GET(req: NextRequest) {
       offeredItems,
       offeredLeaves: o.offeredLeaves,
       message: o.message,
+      /*
+       * Set when this offer is a COUNTER (1 Dec 2026): the offer it answers,
+       * and the item the person reading it had first put up. On a received
+       * counter that reads "Kim countered your <item>: she asks for <post>".
+       */
+      counterOf: o.counterOf
+        ? { id: o.counterOf.id, offeredItem: o.counterOf.offeredItem ? { id: o.counterOf.offeredItem.id, title: o.counterOf.offeredItem.title } : null }
+        : null,
       counterparty: {
         id: other.id,
         name: other.name,
