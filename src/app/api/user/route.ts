@@ -15,7 +15,7 @@ export async function PATCH(req: NextRequest) {
 
   const parsed = await parseBody(req, updateUserSchema)
   if (!parsed.ok) return parsed.response
-  const { name, bio, location, avatar, currentPassword, newPassword } = parsed.data
+  const { name, bio, location, avatar, coverUrl, currentPassword, newPassword } = parsed.data
 
   const user = await prisma.user.findUnique({ where: { id: session.user.id } })
   if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 })
@@ -42,6 +42,15 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Avatar must be an uploaded image" }, { status: 400 })
     }
     data.avatar = next
+  }
+  // The profile cover (1 Dec 2026): same rule as the avatar, an upload of ours
+  // or nothing. An empty string removes it.
+  if (typeof coverUrl === "string") {
+    const next = coverUrl.trim() || null
+    if (next && next !== user.coverUrl && !isAllowedImageUrl(next).ok) {
+      return NextResponse.json({ error: "Cover must be an uploaded image" }, { status: 400 })
+    }
+    data.coverUrl = next
   }
 
   if (newPassword) {
@@ -83,6 +92,7 @@ export async function PATCH(req: NextRequest) {
     bio: updated.bio,
     location: updated.location,
     avatar: updated.avatar,
+    coverUrl: updated.coverUrl,
   })
 }
 

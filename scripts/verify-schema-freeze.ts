@@ -35,10 +35,12 @@ const MODEL_COUNT = 29
 // IdRejectionReason values, for the automatic ID check (owner-approved).
 // 20261129100000_meetup_counter_limit: Trade.meetupCountersBy{Sender,Receiver}.
 // 20261129200000_photo_embeddings: ItemImage.embedding, Item.similarPhotoPct.
-const LAST_MIGRATION = "20261129200000_photo_embeddings"
-const MIGRATION_FOLDERS = 43
+// 20261201000000_user_cover: User.coverUrl, a person's profile cover photo
+// (owner-approved 1 Dec 2026).
+const LAST_MIGRATION = "20261201000000_user_cover"
+const MIGRATION_FOLDERS = 44
 const FIELDS: Record<string, number> = {
-  User: 54, Subscription: 7, Suspension: 8, Follow: 8, AuthToken: 10, Item: 37,
+  User: 55, Subscription: 7, Suspension: 8, Follow: 8, AuthToken: 10, Item: 37,
   ItemImage: 6, ItemWantedCategory: 4, Category: 5, Trade: 37, Message: 14,
   Notification: 12, Review: 10, SwapCode: 11, Like: 6, Comment: 10,
   LeafTransaction: 12, ModerationCase: 22, Block: 6, IdVerification: 22,

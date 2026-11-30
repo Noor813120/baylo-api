@@ -80,7 +80,7 @@ export async function GET(
   const user = await prisma.user.findUnique({
     where: { id },
     select: {
-      id: true, name: true, avatar: true, bio: true, location: true,
+      id: true, name: true, avatar: true, coverUrl: true, bio: true, location: true,
       rating: true, totalTrades: true, lifetimeLeaves: true,
       isVerified: true, createdAt: true, deletedAt: true,
       isOrgAccount: true,
@@ -213,6 +213,7 @@ export async function GET(
         id: user.id,
         name: user.name,
         avatar: user.avatar,
+        coverUrl: user.coverUrl,
         bio: user.bio,
         location: user.location,
         rating: user.rating,
