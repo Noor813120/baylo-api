@@ -37,7 +37,7 @@ export const dynamic = "force-dynamic"
  */
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024
-const MAX_NAME = 120
+export const MAX_NAME = 120
 const MAX_DTI = 64
 
 /**
@@ -52,7 +52,7 @@ const MAX_DTI = 64
  */
 const DTI_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ./-]*$/
 
-function normaliseDti(raw: unknown): string | null {
+export function normaliseDti(raw: unknown): string | null {
   const value = String(raw ?? "").trim().replace(/\s+/g, " ")
   if (value.length < 3 || value.length > MAX_DTI) return null
   return DTI_PATTERN.test(value) ? value : null

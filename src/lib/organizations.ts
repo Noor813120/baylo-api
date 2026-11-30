@@ -393,6 +393,9 @@ export async function activeOrgsFor(
    * nothing in the app showed it, and a paid grant read as a missing one.
    */
   leaves: number
+  /** The registration number as typed. Owner-only, like this whole list. */
+  dtiRegistrationNumber: string | null
+  businessCategory: string
 }[]> {
   const orgs = await db.organization.findMany({
     where: { ownerId: userId },
@@ -400,6 +403,7 @@ export async function activeOrgsFor(
       ...ORG_PUBLIC_SELECT,
       orgUserId: true,
       rejectionReason: true,
+      dtiRegistrationNumber: true,
       orgUser: { select: { leaves: true } },
     },
     orderBy: { ownerJoinedAt: "asc" },
@@ -421,6 +425,8 @@ export async function activeOrgsFor(
       return refusal ? { code: refusal.code, message: refusal.message } : null
     })(),
     leaves: r.organization.orgUser.leaves,
+    dtiRegistrationNumber: r.organization.dtiRegistrationNumber ?? null,
+    businessCategory: r.organization.businessCategory,
   }))
 }
 

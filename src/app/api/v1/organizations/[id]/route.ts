@@ -4,8 +4,10 @@ import { resolveSession } from "@/lib/api-auth"
 import prisma from "@/lib/prisma"
 import { parseBody } from "@/lib/validation"
 import { isAllowedImageUrl } from "@/lib/safe-image-url"
-import { ok, unauthenticated, invalid, notFound } from "@/lib/v1/envelope"
+import { ok, unauthenticated, invalid, notFound, conflict } from "@/lib/v1/envelope"
 import { isOrgOwner } from "@/lib/organizations"
+import { BUSINESS_CATEGORIES, MAX_NAME, normaliseDti } from "@/app/api/v1/organizations/route"
+import type { BusinessCategory } from "@/lib/v1/browse-query"
 
 export const dynamic = "force-dynamic"
 
@@ -18,10 +20,13 @@ export const dynamic = "force-dynamic"
  *   bannerUrl     the wide cover image across the top of the storefront
  *   description   the shop's tagline, under the category line
  *
- * NOT the name, the category or the DTI number. Those three are what the
- * business-document review checked, and an org that could rename itself after
- * its badge landed would carry a checkmark earned under a different name.
- * Changing them is a re-review, which does not exist yet.
+ * The name, the category and the DTI number ONLY BEFORE THE BADGE (1 Dec
+ * 2026): while the shop is PENDING or REJECTED, so a typo in the application
+ * can be fixed before or after a reviewer reads it. Once VERIFIED they lock
+ * (409): those three are what the business-document review checked, and an
+ * org that could rename itself after its badge landed would carry a checkmark
+ * earned under a different name. Changing them then is a re-review, which
+ * does not exist yet.
  *
  * ── THE IMAGES ARE PUBLIC, SO THEY TAKE THE PUBLIC PATH ─────────────────────
  *
@@ -53,6 +58,9 @@ const patchSchema = z.strictObject({
   logoUrl: imageField,
   bannerUrl: imageField,
   description: z.union([z.string().trim().max(MAX_DESCRIPTION), z.null()]).optional(),
+  name: z.string().trim().min(2).max(MAX_NAME).optional(),
+  businessCategory: z.enum(BUSINESS_CATEGORIES).optional(),
+  dtiRegistrationNumber: z.string().optional(),
 })
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -66,10 +74,26 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const parsed = await parseBody(req, patchSchema)
   if (!parsed.ok) return parsed.response
-  const { logoUrl, bannerUrl, description } = parsed.data
+  const { logoUrl, bannerUrl, description, name, businessCategory, dtiRegistrationNumber } = parsed.data
 
-  if (logoUrl === undefined && bannerUrl === undefined && description === undefined) {
-    return invalid("Send logoUrl, bannerUrl or description.")
+  if (
+    logoUrl === undefined && bannerUrl === undefined && description === undefined &&
+    name === undefined && businessCategory === undefined && dtiRegistrationNumber === undefined
+  ) {
+    return invalid("Send logoUrl, bannerUrl, description, name, businessCategory or dtiRegistrationNumber.")
+  }
+
+  const dti = dtiRegistrationNumber === undefined ? undefined : normaliseDti(dtiRegistrationNumber)
+  if (dti === null) return invalid("Enter the DTI registration number as it appears on the document.")
+  const reviewed = name !== undefined || businessCategory !== undefined || dti !== undefined
+  if (reviewed) {
+    const current = await prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { verificationStatus: true },
+    })
+    if (current?.verificationStatus === "VERIFIED") {
+      return conflict("A verified shop's name, type and DTI number are locked. Contact Baylo support to change them.")
+    }
   }
 
   // An empty string clears, the same as null — a client that sends back an
@@ -90,11 +114,21 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         ...(logo !== undefined ? { logoUrl: logo } : {}),
         ...(banner !== undefined ? { bannerUrl: banner } : {}),
         ...(description !== undefined ? { description: description || null } : {}),
+        ...(name !== undefined ? { name } : {}),
+        ...(businessCategory !== undefined ? { businessCategory: businessCategory as BusinessCategory } : {}),
+        ...(dti !== undefined ? { dtiRegistrationNumber: dti } : {}),
       },
-      select: { id: true, orgUserId: true, logoUrl: true, bannerUrl: true, description: true },
+      select: {
+        id: true, orgUserId: true, logoUrl: true, bannerUrl: true, description: true,
+        name: true, businessCategory: true, dtiRegistrationNumber: true,
+      },
     })
-    if (logo !== undefined) {
-      await tx.user.update({ where: { id: org.orgUserId }, data: { avatar: logo } })
+    // The backing row's name is what chats and reviews show, so it follows.
+    if (logo !== undefined || name !== undefined) {
+      await tx.user.update({
+        where: { id: org.orgUserId },
+        data: { ...(logo !== undefined ? { avatar: logo } : {}), ...(name !== undefined ? { name } : {}) },
+      })
     }
     return org
   })
@@ -104,5 +138,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     logoUrl: updated.logoUrl,
     bannerUrl: updated.bannerUrl,
     description: updated.description,
+    name: updated.name,
+    businessCategory: updated.businessCategory,
+    dtiRegistrationNumber: updated.dtiRegistrationNumber,
   })
 }
