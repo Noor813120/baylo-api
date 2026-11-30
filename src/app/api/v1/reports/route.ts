@@ -6,6 +6,7 @@ import { ok, unauthenticated, notFound, forbidden, conflict } from "@/lib/v1/env
 import { parseJsonBody } from "@/lib/v1/body"
 import { enforceRateLimit } from "@/lib/rate-limit-config"
 import { REPORT, asReport } from "@/lib/report-case"
+import { decodeStoryCaption } from "@/lib/stories"
 import {
   REPORT_CATEGORIES,
   REPORT_TARGET_TYPES,
@@ -90,7 +91,7 @@ async function resolveTargetOwner(
       select: { userId: true, caption: true, item: { select: { title: true } } },
     })
     return story
-      ? { ownerId: story.userId, label: story.caption ?? story.item?.title ?? "Story" }
+      ? { ownerId: story.userId, label: decodeStoryCaption(story.caption).caption ?? story.item?.title ?? "Story" }
       : null
   }
 

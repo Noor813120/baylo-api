@@ -40,6 +40,81 @@ export const STORY_TTL_MS = 24 * 60 * 60 * 1000
 export const STORY_DAILY_CAP = 10
 export const STORY_CAPTION_MAX = 200
 
+// ── placement (30 Nov 2026) ─────────────────────────────────────────────────
+//
+// Where the author dragged and pinched the listing sticker and the caption in
+// the share-to-story composer, as fractions of the screen plus a scale.
+//
+// NO NEW COLUMN: the schema is frozen until the defense (AGENTS.md), so the
+// placement rides in the existing `caption` VarChar(200) as a short tag after
+// an invisible separator (U+2063). decodeStoryCaption() strips it on EVERY
+// read, so no client, old or new, ever sees the tag in a caption. A caption
+// with a placement can therefore hold STORY_CAPTION_WITH_LAYOUT_MAX
+// characters; a longer one is saved without the placement rather than cut.
+
+export interface StoryPlacement {
+  x: number
+  y: number
+  scale: number
+}
+export interface StoryLayout {
+  sticker?: StoryPlacement
+  caption?: StoryPlacement
+}
+
+const LAYOUT_MARK = "\u2063"
+/** The longest tag encodeLayout() can write: both parts at their widest. */
+const LAYOUT_TAG_MAX = 42
+export const STORY_CAPTION_WITH_LAYOUT_MAX = STORY_CAPTION_MAX - LAYOUT_TAG_MAX
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+function encodePart(key: "s" | "c", p: StoryPlacement): string {
+  const x = clamp(p.x, -0.5, 1).toFixed(3)
+  const y = clamp(p.y, 0, 1).toFixed(3)
+  const k = clamp(p.scale, 0.5, 2.4).toFixed(2)
+  return `${key}:${x},${y},${k}`
+}
+
+function encodeLayout(layout: StoryLayout): string {
+  const parts = [
+    layout.sticker ? encodePart("s", layout.sticker) : null,
+    layout.caption ? encodePart("c", layout.caption) : null,
+  ].filter(Boolean)
+  return parts.length ? LAYOUT_MARK + parts.join(";") : ""
+}
+
+/** The stored caption: the words, then the placement tag when it fits. */
+export function encodeStoryCaption(caption: string | null, layout: StoryLayout | null | undefined): string | null {
+  // The separator is ours: one typed into a caption is dropped, so it can
+  // never be read back as the start of a tag.
+  const clean = caption?.split(LAYOUT_MARK).join("").trim() ?? ""
+  const words = clean.slice(0, STORY_CAPTION_MAX)
+  const tag = layout ? encodeLayout(layout) : ""
+  if (tag && words.length + tag.length <= STORY_CAPTION_MAX) return words + tag
+  return words || null
+}
+
+/** The stored caption split back into the words and the placement. */
+export function decodeStoryCaption(stored: string | null): { caption: string | null; layout: StoryLayout | null } {
+  if (!stored) return { caption: null, layout: null }
+  const at = stored.indexOf(LAYOUT_MARK)
+  if (at < 0) return { caption: stored, layout: null }
+  const words = stored.slice(0, at)
+  const layout: StoryLayout = {}
+  for (const part of stored.slice(at + 1).split(";")) {
+    const m = /^([sc]):(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(\d+(?:\.\d+)?)$/.exec(part)
+    if (!m) continue
+    const p = { x: Number(m[2]), y: Number(m[3]), scale: Number(m[4]) }
+    if (m[1] === "s") layout.sticker = p
+    else layout.caption = p
+  }
+  return {
+    caption: words || null,
+    layout: layout.sticker || layout.caption ? layout : null,
+  }
+}
+
 type StoryDb = Pick<PrismaClient, "story" | "storyView" | "item" | "user">
 
 export function liveStoryWhere(viewerId: string, now: Date = new Date()): Prisma.StoryWhereInput {
@@ -80,7 +155,7 @@ export type CreateStoryResult =
 export async function createListingStory(
   db: StoryDb,
   authorId: string,
-  input: { itemId: string; caption?: string | null },
+  input: { itemId: string; caption?: string | null; layout?: StoryLayout | null },
   now: Date = new Date(),
 ): Promise<CreateStoryResult> {
   const author = await db.user.findUnique({
@@ -119,7 +194,7 @@ export async function createListingStory(
     return { ok: false, reason: "DAILY_CAP", cap: STORY_DAILY_CAP, retryAt }
   }
 
-  const caption = input.caption?.trim() ? input.caption.trim().slice(0, STORY_CAPTION_MAX) : null
+  const caption = encodeStoryCaption(input.caption ?? null, input.layout)
   const story = await db.story.create({
     data: {
       userId: authorId,
@@ -140,6 +215,8 @@ export interface StoryWire {
   id: string
   type: "LISTING"
   caption: string | null
+  /** Where the author placed the sticker and caption, or null for the default. */
+  layout: StoryLayout | null
   createdAt: Date
   expiresAt: Date
   seen: boolean
@@ -223,10 +300,12 @@ export async function listStoryRow(
       group = { user: { id: r.user.id, name: r.user.name, avatar: r.user.avatar, premium: hasPremiumAccess(r.user.subscriptions), org: r.user.organization ? orgBadge(r.user.organization) : null }, isOwn, allSeen: true, stories: [], latest: 0 }
       byAuthor.set(r.user.id, group)
     }
+    const { caption, layout } = decodeStoryCaption(r.caption)
     group.stories.push({
       id: r.id,
       type: "LISTING",
-      caption: r.caption,
+      caption,
+      layout,
       createdAt: r.createdAt,
       expiresAt: r.expiresAt,
       seen,

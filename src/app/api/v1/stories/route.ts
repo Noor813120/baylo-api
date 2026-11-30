@@ -25,12 +25,25 @@ export const dynamic = "force-dynamic"
 
 const querySchema = z.strictObject({})
 
+const placementSchema = z.strictObject({
+  x: z.number(),
+  y: z.number(),
+  scale: z.number().positive(),
+})
+
 const bodySchema = z.strictObject({
   itemId: z.string().min(1).max(64),
   caption: z
     .string()
     .trim()
     .max(STORY_CAPTION_MAX, `caption cannot exceed ${STORY_CAPTION_MAX} characters`)
+    .optional(),
+  /** Placement from the composer (30 Nov 2026). See encodeStoryCaption(). */
+  layout: z
+    .strictObject({
+      sticker: placementSchema.optional(),
+      caption: placementSchema.optional(),
+    })
     .optional(),
 })
 
