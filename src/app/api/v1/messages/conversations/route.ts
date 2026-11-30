@@ -1,3 +1,4 @@
+import { lastSeenIso } from "@/lib/presence"
 import { NextRequest } from "next/server"
 import { z } from "zod"
 import { Prisma } from "@/generated/prisma/client"
@@ -134,8 +135,8 @@ export async function GET(req: NextRequest) {
       createdAt: true,
       senderId: true,
       systemEventKey: true,
-      sender: { select: { id: true, name: true, avatar: true, subscriptions: SUBSCRIPTION_SELECT, isOrgAccount: true, organization: { select: { verificationStatus: true } } } },
-      receiver: { select: { id: true, name: true, avatar: true, subscriptions: SUBSCRIPTION_SELECT, isOrgAccount: true, organization: { select: { verificationStatus: true } } } },
+      sender: { select: { id: true, name: true, avatar: true, subscriptions: SUBSCRIPTION_SELECT, isOrgAccount: true, lastSeenAt: true, organization: { select: { verificationStatus: true, owner: { select: { lastSeenAt: true } } } } } },
+      receiver: { select: { id: true, name: true, avatar: true, subscriptions: SUBSCRIPTION_SELECT, isOrgAccount: true, lastSeenAt: true, organization: { select: { verificationStatus: true, owner: { select: { lastSeenAt: true } } } } } },
     },
   })
   const byId = new Map(messages.map((m) => [m.id, m]))
@@ -157,6 +158,8 @@ export async function GET(req: NextRequest) {
         // `partnerShopVerified` says whether its business papers were checked.
         partnerIsShop: partner.isOrgAccount,
         partnerShopVerified: partner.organization?.verificationStatus === "VERIFIED",
+        // For the online dot and "Active 2h ago"; see @/lib/presence.
+        partnerLastSeenAt: lastSeenIso(partner),
         lastMessageId: message.id,
         content: message.content,
         lastMessageAt: message.createdAt.toISOString(),

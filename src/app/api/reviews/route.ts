@@ -1,3 +1,4 @@
+import { cleanReviewTags } from "@/lib/review-tags"
 import { NextResponse } from "next/server"
 import { resolveSession } from "@/lib/api-auth"
 import prisma from "@/lib/prisma"
@@ -39,14 +40,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 
-  let body: { tradeId?: unknown; stars?: unknown; comment?: unknown }
+  let body: { tradeId?: unknown; stars?: unknown; comment?: unknown; tags?: unknown }
   try {
     body = await req.json()
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
   }
 
-  const { tradeId, stars, comment } = body
+  const { tradeId, stars, comment, tags } = body
 
   if (typeof tradeId !== "string" || !tradeId) {
     return NextResponse.json({ error: "tradeId is required" }, { status: 400 })
@@ -56,6 +57,8 @@ export async function POST(req: Request) {
   }
   const starsInt = stars as number
   const commentStr = typeof comment === "string" ? comment.trim() || null : null
+  // Quick tags (1 Dec 2026): known codes only; anything else is dropped.
+  const tagCodes = cleanReviewTags(tags)
 
   // Load trade — check existence, status, and participation
   const trade = await prisma.trade.findUnique({
@@ -104,6 +107,7 @@ export async function POST(req: Request) {
         revieweeId,
         rating: starsInt,
         comment: commentStr,
+        tags: tagCodes,
       },
     })
 

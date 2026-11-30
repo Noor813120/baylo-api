@@ -510,7 +510,11 @@ export const tradeStatusSchema = z.object({
   status: z.enum(["ACCEPTED", "REJECTED"]),
 })
 
-export const tradeActionSchema = z.object({ action: z.enum(["cancel", "hide"]) })
+export const tradeActionSchema = z.object({
+  action: z.enum(["cancel", "hide"]),
+  /** Why it was called off: a TRADE_CANCEL_REASONS code. Unknown codes are dropped. */
+  reason: z.string().max(32).optional(),
+})
 
 /**
  * The swap-confirmation submission.

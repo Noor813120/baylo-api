@@ -1,3 +1,4 @@
+import { PRESENCE_SELECT, lastSeenIso } from "@/lib/presence"
 import { NextRequest } from "next/server"
 import { z } from "zod"
 import { resolveSession } from "@/lib/api-auth"
@@ -52,8 +53,8 @@ export async function GET(
     select: {
       id: true,
       createdAt: true,
-      follower: { select: { id: true, name: true, avatar: true, rating: true, deletedAt: true, subscriptions: SUBSCRIPTION_SELECT } },
-      followee: { select: { id: true, name: true, avatar: true, rating: true, deletedAt: true, subscriptions: SUBSCRIPTION_SELECT } },
+      follower: { select: { id: true, name: true, avatar: true, rating: true, deletedAt: true, subscriptions: SUBSCRIPTION_SELECT, ...PRESENCE_SELECT } },
+      followee: { select: { id: true, name: true, avatar: true, rating: true, deletedAt: true, subscriptions: SUBSCRIPTION_SELECT, ...PRESENCE_SELECT } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
@@ -106,6 +107,7 @@ export async function GET(
         followsYou: followsViewer.has(user.id),
         /** When this follow began (the Follow row's createdAt). Added 30 Nov 2026. */
         followedAt: since.get(user.id) ?? null,
+        lastSeenAt: lastSeenIso(user),
       })),
     },
     { nextCursor },

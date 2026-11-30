@@ -162,6 +162,8 @@ export async function GET(req: NextRequest) {
       // with the first, which is exactly how the offeredLeaves bug happened.
       safeZoneHubId: true,
       safeZoneHub: { select: SAFE_ZONE_HUB_SELECT },
+      cancelReason: true,
+      cancelledBySender: true,
       // The meetup PLAN, on the list rather than behind its own request. The
       // Trades screen already runs three queries to draw itself and an accepted
       // row has to say "Renz suggested Parkmall, Sat 2pm" to be worth tapping;
@@ -212,6 +214,8 @@ export async function GET(req: NextRequest) {
       id: true, offerStatus: true, offeredLeaves: true,
       bridgeFeeLeaves: true, offeredBracket: true, targetBracket: true,
       message: true, createdAt: true, senderId: true, receiverId: true,
+      // A counter-offer's original (1 Dec 2026): what the other side first offered.
+      counterOf: { select: { id: true, offeredItem: { select: { id: true, title: true } } } },
       offeredItem: { select: { id: true, title: true, valueLeaves: true, images: ITEM_IMAGES } },
       requestedItem: { select: ITEM_BRIEF },
       // `rating` rides along for the trust tier; see `offerTiers` below.
@@ -417,6 +421,13 @@ export async function GET(req: NextRequest) {
        * unanswered. Nothing on this object awards anything.
        */
       meetup: v1MeetupPlan(t),
+      /*
+       * Why it was called off (1 Dec 2026): a TRADE_CANCEL_REASONS code or
+       * null, and whether the VIEWER is the one who called it off (null when
+       * nobody is recorded). The phone words it from the reader's side.
+       */
+      cancelReason: t.cancelReason ?? null,
+      cancelledByMe: t.cancelledBySender === null ? null : t.cancelledBySender === (t.senderId === viewerId),
       canConfirm,
       codesLive,
       codesExpireAt,
@@ -485,6 +496,14 @@ export async function GET(req: NextRequest) {
       offeredItems,
       offeredLeaves: o.offeredLeaves,
       message: o.message,
+      /*
+       * Set when this offer is a COUNTER (1 Dec 2026): the offer it answers,
+       * and the item the person reading it had first put up. On a received
+       * counter that reads "Kim countered your <item>: she asks for <post>".
+       */
+      counterOf: o.counterOf
+        ? { id: o.counterOf.id, offeredItem: o.counterOf.offeredItem ? { id: o.counterOf.offeredItem.id, title: o.counterOf.offeredItem.title } : null }
+        : null,
       counterparty: {
         id: other.id,
         name: other.name,

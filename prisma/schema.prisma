@@ -54,6 +54,10 @@ model User {
   /// owner-approved). Uploaded through POST /api/upload like the avatar and
   /// held to isAllowedImageUrl(). Null draws the green cover with Chiggy.
   coverUrl    String?  @db.Text
+  /// When this account last used the app (1 Dec 2026, owner-approved), for
+  /// the green online dot and "Active 2h ago". Stamped by resolveSession() at
+  /// most once a minute; null until the first request after the column landed.
+  lastSeenAt  DateTime?
   bio         String?  @db.Text
   location    String?
 
@@ -798,6 +802,26 @@ model Trade {
   safeZoneHubId String?
   safeZoneHub   SafeZoneHub? @relation("MeetupClaim", fields: [safeZoneHubId], references: [id], onDelete: Restrict)
 
+  /// WHY IT WAS CALLED OFF (1 Dec 2026, owner-approved): a code from
+  /// TRADE_CANCEL_REASONS in @/lib/cancel-reasons, never free text, set with
+  /// status CANCELLED. Null for every trade cancelled before the column and
+  /// for a cancel that gave none.
+  cancelReason String? @db.VarChar(32)
+  /// Who called it off, as a side rather than a user id (the same argument as
+  /// meetupProposedBySender below): true the sender, false the receiver.
+  cancelledBySender Boolean?
+
+  /// COUNTER-OFFERS (1 Dec 2026, owner-approved). A counter is an ordinary
+  /// offer going the other way -- the receiver offers the listing they were
+  /// asked for, in exchange for a DIFFERENT listing of the proposer's -- so
+  /// brackets, fees and consent are the normal propose/accept rules, untouched.
+  /// This column is the only new thing: on the counter, the offer it answers.
+  /// The answered offer is declined in the same request. Unique: an offer is
+  /// countered at most once. SetNull, so deleting one never deletes the other.
+  counterOfId String?  @unique
+  counterOf   Trade?   @relation("CounterOffer", fields: [counterOfId], references: [id], onDelete: SetNull)
+  counteredBy Trade?   @relation("CounterOffer")
+
   /// ── THE MEETUP PLAN ───────────────────────────────────────────────────────
   ///
   /// Where and when the parties have ARRANGED to meet. This is a different fact
@@ -1029,6 +1053,10 @@ model Review {
   id        String   @id @default(cuid())
   rating    Int
   comment   String?  @db.Text
+  /// Quick tags picked with the stars (1 Dec 2026, owner-approved): codes from
+  /// REVIEW_TAGS in @/lib/review-tags, never free text. Empty for every review
+  /// written before the column, whose tags (if any) sit in the comment.
+  tags      String[] @default([])
   createdAt DateTime @default(now())
 
   reviewerId String

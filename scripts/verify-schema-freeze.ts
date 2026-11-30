@@ -37,12 +37,21 @@ const MODEL_COUNT = 29
 // 20261129200000_photo_embeddings: ItemImage.embedding, Item.similarPhotoPct.
 // 20261201000000_user_cover: User.coverUrl, a person's profile cover photo
 // (owner-approved 1 Dec 2026).
-const LAST_MIGRATION = "20261201000000_user_cover"
-const MIGRATION_FOLDERS = 44
+// 20261201100000_user_last_seen: User.lastSeenAt, for online dots and
+// "Active now" (owner-approved 1 Dec 2026).
+// 20261201200000_review_tags: Review.tags, the quick tags ("On time",
+// "Friendly") picked with a review (owner-approved 1 Dec 2026).
+// 20261201300000_trade_cancel_reason: Trade.cancelReason and
+// Trade.cancelledBySender, why and by whom a trade was called off
+// (owner-approved 1 Dec 2026).
+// 20261201400000_trade_counter_of: Trade.counterOfId (+ its two relation
+// fields), the offer a counter-offer answers (owner-approved 1 Dec 2026).
+const LAST_MIGRATION = "20261201400000_trade_counter_of"
+const MIGRATION_FOLDERS = 48
 const FIELDS: Record<string, number> = {
-  User: 55, Subscription: 7, Suspension: 8, Follow: 8, AuthToken: 10, Item: 37,
-  ItemImage: 6, ItemWantedCategory: 4, Category: 5, Trade: 37, Message: 14,
-  Notification: 12, Review: 10, SwapCode: 11, Like: 6, Comment: 10,
+  User: 56, Subscription: 7, Suspension: 8, Follow: 8, AuthToken: 10, Item: 37,
+  ItemImage: 6, ItemWantedCategory: 4, Category: 5, Trade: 42, Message: 14,
+  Notification: 12, Review: 11, SwapCode: 11, Like: 6, Comment: 10,
   LeafTransaction: 12, ModerationCase: 22, Block: 6, IdVerification: 22,
   AdminAction: 12, SafeZoneHub: 13, ItemSafeZone: 5, Achievement: 14,
   UserProgress: 15, Organization: 23, Story: 11, StoryView: 6, BracketScheme: 9,
