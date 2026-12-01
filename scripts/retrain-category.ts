@@ -23,6 +23,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import prisma from "../src/lib/prisma"
 import { embedPhoto } from "../src/lib/item-classifier"
+import { CATEGORY_PROMPTS } from "./lib/category-prompts"
 
 const MODEL_JSON = resolve(__dirname, "../models/category-model.json")
 const CACHE = resolve(__dirname, "../ml-data/embeddings.json")
@@ -118,26 +119,75 @@ async function main() {
   console.log(`[retrain] ${rows.length} photos from ${listings} listings (${embedded} newly embedded)`)
 
   const K = cats.length, D = rows[0]?.e.length ?? 512
-  const zs: number[][] = current.zs_text
-  const w = current.photo_weight as number
-  const predict = (m: { coef: number[][]; intercept: number[] }, e: number[]) => {
+
+  // ── The zero-shot half: the current prompts, or the richer ones ──
+  // CATEGORY_PROMPTS (several descriptions a category, averaged) needs the
+  // CLIP text model from ../ml-tools; without it only the current prompts
+  // are tried.
+  const zsOptions: { name: string; zs: number[][] }[] = [{ name: "current prompts", zs: current.zs_text }]
+  try {
+    const { loadTransformers, textEmbeddings } = await import("./lib/clip-text.mjs")
+    const tf = await loadTransformers(resolve(__dirname, ".."))
+    if (tf) {
+      console.log("[retrain] embedding the category descriptions ...")
+      const richer = []
+      for (const c of cats) {
+        const es: number[][] = await textEmbeddings(tf, CATEGORY_PROMPTS[c] ?? [`a photo of ${c.toLowerCase()}`])
+        const mean = es[0].map((_, d) => es.reduce((a, e) => a + e[d], 0) / es.length)
+        const n = Math.hypot(...mean) || 1
+        richer.push(mean.map((x) => x / n))
+      }
+      zsOptions.push({ name: "richer prompts", zs: richer })
+      zsOptions.push({
+        name: "both, averaged",
+        zs: richer.map((r, k) => { const m = r.map((x, d) => x + current.zs_text[k][d]); const n = Math.hypot(...m) || 1; return m.map((x) => x / n) }),
+      })
+    } else {
+      console.log("[retrain] ../ml-tools not found: trying the current prompts only")
+    }
+  } catch (err) {
+    console.log("[retrain] could not load the text model, trying the current prompts only:", err instanceof Error ? err.message : err)
+  }
+  const WEIGHTS = [0.3, 0.4, 0.5, 0.6, 0.7]
+
+  const predictWith = (m: { coef: number[][]; intercept: number[] }, zs: number[][], w: number, e: number[]) => {
     const pLr = softmax(m.coef.map((row, k) => dot(row, e) + m.intercept[k]))
     const pZs = softmax(zs.map((t) => 100 * dot(t, e)))
     return pLr.map((x, k) => w * x + (1 - w) * pZs[k])
   }
 
-  // Grouped 5-fold CV: all photos of one listing sit in the same fold.
+  // Grouped 5-fold CV: all photos of one listing sit in the same fold. The
+  // classifier is fitted once a fold; every mix of prompts and weight is then
+  // scored on the same held-out photos, and the best mix is kept.
   const ids = [...new Set(rows.map((r) => r.item))].sort()
   const fold = new Map(ids.map((id, i) => [id, i % 5]))
+  const folds: { m: { coef: number[][]; intercept: number[] }; test: Row[] }[] = []
+  for (let f = 0; f < 5; f++) {
+    folds.push({ m: fit(rows.filter((r) => fold.get(r.item) !== f), K, D), test: rows.filter((r) => fold.get(r.item) === f) })
+    console.log(`  fold ${f + 1}/5 done`)
+  }
+  let best = { zs: zsOptions[0], w: current.photo_weight as number, top1: -1 }
+  for (const opt of zsOptions) {
+    for (const w of WEIGHTS) {
+      let t1 = 0
+      for (const { m, test } of folds) for (const r of test) {
+        const p = predictWith(m, opt.zs, w, r.e)
+        if (p.indexOf(Math.max(...p)) === r.cat) t1++
+      }
+      console.log(`  ${opt.name}, classifier weight ${w}: ${((t1 / rows.length) * 100).toFixed(1)}% top-1`)
+      if (t1 > best.top1) best = { zs: opt, w, top1: t1 }
+    }
+  }
+  console.log(`[retrain] best mix: ${best.zs.name}, classifier weight ${best.w}`)
+  const zs = best.zs.zs
+  const w = best.w
+
   let top1 = 0, top3 = 0
   const perCat = cats.map(() => ({ n: 0, top1: 0, top3: 0 }))
   const confusions = new Map<string, number>()
-  for (let f = 0; f < 5; f++) {
-    const train = rows.filter((r) => fold.get(r.item) !== f)
-    const test = rows.filter((r) => fold.get(r.item) === f)
-    const m = fit(train, K, D)
+  for (const { m, test } of folds) {
     for (const r of test) {
-      const order = predict(m, r.e).map((x, k) => [x, k]).sort((a, b) => b[0] - a[0]).map(([, k]) => k)
+      const order = predictWith(m, zs, w, r.e).map((x, k) => [x, k]).sort((a, b) => b[0] - a[0]).map(([, k]) => k)
       perCat[r.cat].n++
       if (order[0] === r.cat) { top1++; perCat[r.cat].top1++ }
       else {
@@ -146,7 +196,6 @@ async function main() {
       }
       if (order.slice(0, 3).includes(r.cat)) { top3++; perCat[r.cat].top3++ }
     }
-    console.log(`  fold ${f + 1}/5 done`)
   }
   const acc1 = top1 / rows.length, acc3 = top3 / rows.length
   const prev = Number(/([\d.]+)% top-1/.exec(current.about ?? "")?.[1] ?? 0) / 100
@@ -167,6 +216,7 @@ async function main() {
     `| Right on the first guess | **${(acc1 * 100).toFixed(1)}%** |`,
     `| Right category in the top 3 | **${(acc3 * 100).toFixed(1)}%** |`,
     `| Previous model, first guess | ${(prev * 100).toFixed(1)}% |`,
+    `| Mix used | ${best.zs.name}, classifier weight ${w} |`,
     ``,
     `## By category`,
     ``,
@@ -197,6 +247,8 @@ async function main() {
     ...current,
     lr_coef: final.coef,
     lr_intercept: final.intercept,
+    zs_text: zs,
+    photo_weight: w,
     about: `Category classifier for /api/ai/identify (retrained ${date}): CLIP ViT-B/32 image embeddings -> ${w} x logistic regression trained on Baylo listing photos + ${1 - w} x zero-shot text prompts. Cross-validated on ${rows.length} photos from ${listings} listings through the production pipeline: ${(acc1 * 100).toFixed(1)}% top-1, ${(acc3 * 100).toFixed(1)}% top-3.`,
   }))
   console.log("[retrain] wrote models/category-model.json. Restart dev to use it; commit the file to ship it.")
