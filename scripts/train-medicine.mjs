@@ -17,7 +17,7 @@
 // Baylo listing photo is scored and the threshold is set ABOVE the highest-
 // scoring real listing, so nothing already on Baylo would be blocked.
 // Without it the threshold is a cautious 0.6.
-import { readFileSync, writeFileSync, existsSync } from "node:fs"
+import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs"
 import { resolve, dirname } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import { createRequire } from "node:module"
@@ -175,7 +175,28 @@ if (existsSync(cachePath)) {
   for (const [s, u] of scores.slice(0, 5)) console.log(`  ${(s * 100).toFixed(1)}%  ${u}`)
   const top = scores[0]?.[0] ?? 0
   w.threshold = Math.min(0.9, Math.max(0.6, Math.round((top + 0.05) * 100) / 100))
+
+  // Real medicine photos (1 Dec 2026): ml-data/medicine-test/, any jpg/png/webp.
+  // With them the line can sit just above the highest real listing instead of
+  // at a cautious 60%, and the report says how many medicines it catches.
+  const testDir = resolve(root, "ml-data/medicine-test")
+  const medScores = []
+  if (existsSync(testDir)) {
+    const files = readdirSync(testDir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
+    if (files.length) console.log(`[medicine] scoring ${files.length} medicine test photos (first run downloads the image model) ...`)
+    for (const f of files) {
+      try { medScores.push([score(w, await imageEmbedding(resolve(testDir, f))), f]) } catch (err) { console.log(`  skipped ${f}: ${err instanceof Error ? err.message : err}`) }
+    }
+    medScores.sort((a, b) => a[0] - b[0])
+    if (medScores.length) {
+      w.threshold = Math.min(0.9, Math.max(0.5, Math.round((top + 0.03) * 100) / 100))
+      const caught = medScores.filter(([s]) => s >= w.threshold).length
+      console.log(`[medicine] catches ${caught} of ${medScores.length} medicine photos at ${(w.threshold * 100).toFixed(0)}%`)
+      for (const [s, f] of medScores.filter(([s]) => s < w.threshold)) console.log(`  missed: ${(s * 100).toFixed(1)}%  ${f}`)
+    }
+  }
   const blocked = scores.filter(([s]) => s >= w.threshold).length
+  const caught = medScores.filter(([s]) => s >= w.threshold).length
   const band = (lo, hi) => scores.filter(([s]) => s >= lo && s < hi).length
   writeFileSync(resolve(root, "models/medicine-report.md"), [
     "# Medicine check: report",
@@ -190,6 +211,7 @@ if (existsSync(cachePath)) {
     `| Real Baylo listing photos checked | ${scores.length} |`,
     `| Of those, wrongly blocked | **${blocked}** |`,
     `| Highest real listing | ${(top * 100).toFixed(1)}% |`,
+    medScores.length ? `| Medicine test photos caught | **${caught} of ${medScores.length}** (${Math.round((caught / medScores.length) * 100)}%) |` : `| Medicine test photos | none yet: put some in ml-data/medicine-test/ |`,
     "",
     "## How real listings scored",
     "",
@@ -200,6 +222,7 @@ if (existsSync(cachePath)) {
     `| 40 to 60% | ${band(0.4, 0.6)} |`,
     `| 60% and over (blocked) | ${band(0.6, 2)} |`,
     "",
+    ...(medScores.length ? ["## Medicine test photos", "", "| Photo | Score | Result |", "|---|---:|---|", ...medScores.map(([s, f]) => `| ${f} | ${(s * 100).toFixed(1)}% | ${s >= w.threshold ? "blocked" : "missed"} |`), ""] : []),
     "## Highest-scoring real listings (none of these are medicine)",
     "",
     ...scores.slice(0, 5).map(([s, u]) => `- ${(s * 100).toFixed(1)}%: ${u}`),
