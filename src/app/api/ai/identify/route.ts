@@ -4,6 +4,8 @@ import { fetchAllowedImage, isAllowedImageUrl } from "@/lib/safe-image-url"
 import { enforceRateLimit } from "@/lib/rate-limit-config"
 import { imageUrlSchema, parseBody } from "@/lib/validation"
 import { classifyPhoto } from "@/lib/item-classifier"
+import { MEDICINE_BLOCKED_MESSAGE } from "@/lib/prohibited"
+import { medicineFlagLine, recordMedicineFlag } from "@/lib/prohibited-flags"
 
 export const dynamic = "force-dynamic"
 
@@ -53,6 +55,15 @@ export async function POST(req: NextRequest) {
   try {
     const result = await classifyPhoto(await fetchAllowedImage(imageUrl))
     if (!result) throw new Error("model unavailable")
+    // Medicines are not allowed (1 Dec 2026): the photo step stops here, and
+    // the attempt counts toward the three that file a report.
+    if (result.medicine?.blocked) {
+      const { flags, reported } = await recordMedicineFlag(session.user.id, `photo (${Math.round(result.medicine.score * 100)}% medicine)`)
+      return NextResponse.json(
+        { error: `${MEDICINE_BLOCKED_MESSAGE} ${medicineFlagLine(flags)}`, code: "MEDICINE_NOT_ALLOWED", flags, reported },
+        { status: 422 },
+      )
+    }
     return NextResponse.json({
       name: result.name,
       category: result.category,

@@ -1,0 +1,141 @@
+// Teach the photo model to spot medicine (1 Dec 2026).
+//
+//   npm i --no-save @huggingface/transformers
+//   node scripts/train-medicine.mjs                 (writes models/medicine-model.json)
+//   node scripts/train-medicine.mjs --test a.jpg b.jpg   (scores your own photos)
+//
+// Runs on a PC that can reach Hugging Face. It uses the SAME CLIP model as
+// /api/ai/identify (Xenova/clip-vit-base-patch32), reads it with text prompts:
+// "medicine" prompts against "allowed look-alike" prompts, so vitamins,
+// lotion, candy, a tablet computer and phone cases are not caught.
+//
+// Calibration: if ml-data/items.csv exists (scripts/export-training-data.ts),
+// every Baylo listing photo is scored and the threshold is set ABOVE the
+// highest-scoring real listing, so nothing already on Baylo would be blocked.
+// Without it the threshold is a cautious 0.6.
+import { readFileSync, writeFileSync, existsSync } from "node:fs"
+import { resolve, dirname } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
+const OUT = resolve(root, "models/medicine-model.json")
+const MODEL = "Xenova/clip-vit-base-patch32"
+
+const MEDICINE = [
+  "a photo of medicine tablets in a blister pack",
+  "a photo of pills and capsules",
+  "a photo of a box of medicine from a pharmacy",
+  "a photo of a bottle of cough syrup",
+  "a photo of a prescription medicine bottle",
+  "a photo of antibiotics",
+  "a photo of paracetamol tablets",
+  "a photo of an asthma inhaler",
+  "a photo of an insulin pen or syringe",
+  "a photo of medicine drops in a small bottle",
+  "a photo of ointment cream in a medicine tube",
+  "a photo of a strip of tablets",
+]
+const ALLOWED = [
+  "a photo of a vitamin supplement bottle",
+  "a photo of candy and sweets",
+  "a photo of a lotion bottle",
+  "a photo of shampoo and soap",
+  "a photo of makeup and cosmetics",
+  "a photo of a tablet computer",
+  "a photo of a phone",
+  "a photo of a phone case",
+  "a photo of a water bottle",
+  "a photo of food",
+  "a photo of a drink",
+  "a photo of clothes",
+  "a photo of shoes",
+  "a photo of a bag",
+  "a photo of a book",
+  "a photo of school supplies",
+  "a photo of toys",
+  "a photo of electronics",
+  "a photo of a laptop",
+  "a photo of kitchen utensils",
+  "a photo of furniture",
+  "a photo of plants and flowers",
+  "a photo of tools",
+  "a photo of sports equipment",
+  "a photo of jewelry",
+  "a photo of a perfume bottle",
+  "a photo of a first aid kit bandage",
+  "a photo of a face mask",
+]
+
+let tf
+try {
+  tf = await import("@huggingface/transformers")
+} catch {
+  console.error("First run:  npm i --no-save @huggingface/transformers")
+  process.exit(1)
+}
+const { AutoTokenizer, AutoProcessor, CLIPTextModelWithProjection, CLIPVisionModelWithProjection, RawImage } = tf
+
+const unit = (v) => { const n = Math.hypot(...v) || 1; return v.map((x) => x / n) }
+const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0)
+
+async function textEmbeddings(prompts) {
+  const tok = await AutoTokenizer.from_pretrained(MODEL)
+  const model = await CLIPTextModelWithProjection.from_pretrained(MODEL, { dtype: "q8" })
+  const inputs = tok(prompts, { padding: true, truncation: true })
+  const { text_embeds } = await model(inputs)
+  const d = text_embeds.dims[1]
+  return prompts.map((_, i) => unit(Array.from(text_embeds.data.slice(i * d, (i + 1) * d))))
+}
+
+let vision
+async function imageEmbedding(src) {
+  vision ??= {
+    proc: await AutoProcessor.from_pretrained(MODEL),
+    model: await CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: "q8" }),
+  }
+  const img = await RawImage.read(src)
+  const { image_embeds } = await vision.model(await vision.proc(img))
+  return unit(Array.from(image_embeds.data))
+}
+
+function score(w, e) {
+  const z = [...w.med_text, ...w.neg_text].map((t) => 100 * dot(t, e))
+  const m = Math.max(...z)
+  const ex = z.map((x) => Math.exp(x - m))
+  const total = ex.reduce((a, b) => a + b, 0)
+  return ex.slice(0, w.med_text.length).reduce((a, b) => a + b, 0) / total
+}
+
+const args = process.argv.slice(2)
+if (args[0] === "--test") {
+  if (!existsSync(OUT)) { console.error("Run without --test first."); process.exit(1) }
+  const w = JSON.parse(readFileSync(OUT, "utf8"))
+  for (const f of args.slice(1)) {
+    const s = score(w, await imageEmbedding(resolve(f)))
+    console.log(`${s >= w.threshold ? "BLOCK" : "ok   "}  ${(s * 100).toFixed(1)}%  ${f}`)
+  }
+  process.exit(0)
+}
+
+console.log("[medicine] embedding prompts ...")
+const w = { med_text: await textEmbeddings(MEDICINE), neg_text: await textEmbeddings(ALLOWED), threshold: 0.6 }
+
+const csvPath = resolve(root, "ml-data/items.csv")
+if (existsSync(csvPath)) {
+  const lines = readFileSync(csvPath, "utf8").split(/\r?\n/)
+  const urls = [...new Set(lines.slice(1).map((l) => (l.match(/https?:\/\/[^,"]+/) ?? [])[0]).filter(Boolean))]
+  console.log(`[medicine] scoring ${urls.length} Baylo listing photos ...`)
+  const scores = []
+  for (const [i, u] of urls.entries()) {
+    try { scores.push([score(w, await imageEmbedding(u)), u]) } catch { /* unreachable photo */ }
+    if ((i + 1) % 25 === 0) console.log(`  ${i + 1}/${urls.length}`)
+  }
+  scores.sort((a, b) => b[0] - a[0])
+  console.log("[medicine] highest-scoring real listings (should NOT be medicine):")
+  for (const [s, u] of scores.slice(0, 5)) console.log(`  ${(s * 100).toFixed(1)}%  ${u}`)
+  const top = scores[0]?.[0] ?? 0
+  w.threshold = Math.min(0.9, Math.max(0.6, Math.round((top + 0.05) * 100) / 100))
+}
+w.about = `Medicine check for /api/ai/identify (${new Date().toISOString().slice(0, 10)}): CLIP ViT-B/32 zero-shot, ${MEDICINE.length} medicine prompts vs ${ALLOWED.length} allowed look-alikes. Blocks at ${w.threshold}.`
+writeFileSync(OUT, JSON.stringify(w))
+console.log(`[medicine] wrote models/medicine-model.json (blocks at ${(w.threshold * 100).toFixed(0)}%)`)
