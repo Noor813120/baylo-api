@@ -128,12 +128,24 @@ export async function classifyPhoto(image: Buffer): Promise<Classification | nul
   const order = p.map((x, k) => [x, k] as const).sort((a, b) => b[0] - a[0])
   const top3 = order.slice(0, 3).map(([x, k]) => ({ category: m.w.cats[k], confidence: Math.round(x * 100) / 100 }))
 
-  let bestName = 0
+  // The name and the category have to agree (1 Dec 2026): they used to be
+  // picked separately, so a bag photo could come back "Handbag" in FOOD and be
+  // marked perishable. Each name is scored by how well it matches the photo
+  // PLUS how likely its category is, and the best pair wins: a clear name
+  // match can lift its category from second or third place, but never from
+  // nowhere (outside the top three it is not considered).
+  const inTop3 = new Set(order.slice(0, 3).map(([, k]) => m.w.cats[k]))
+  let bestName = -1
   let bestScore = -Infinity
   m.w.name_text.forEach((t, j) => {
-    const s = dot(t, e)
-    if (s > bestScore) { bestScore = s; bestName = j }
+    const cat = m.w.name_cats[j]
+    if (!inTop3.has(cat)) return
+    const score = 100 * dot(t, e) + Math.log(p[m.w.cats.indexOf(cat)] + 1e-6)
+    if (score > bestScore) { bestScore = score; bestName = j }
   })
+  if (bestName < 0) bestName = 0
+  const category = inTop3.has(m.w.name_cats[bestName]) ? m.w.name_cats[bestName] : top3[0].category
+  const confidence = Math.round(p[m.w.cats.indexOf(category)] * 100) / 100
   const n = m.w.names[bestName]
   let medicine: Classification["medicine"] = null
   if (m.med) {
@@ -142,5 +154,5 @@ export async function classifyPhoto(image: Buffer): Promise<Classification | nul
     const score = z.slice(0, m.med.med_text.length).reduce((a, b) => a + b, 0)
     medicine = { score: Math.round(score * 100) / 100, blocked: score >= m.med.threshold }
   }
-  return { category: top3[0].category, confidence: top3[0].confidence, top3, name: n.charAt(0).toUpperCase() + n.slice(1), medicine }
+  return { category, confidence, top3, name: n.charAt(0).toUpperCase() + n.slice(1), medicine }
 }

@@ -4,6 +4,8 @@ import { fetchAllowedImage, isAllowedImageUrl } from "@/lib/safe-image-url"
 import { enforceRateLimit } from "@/lib/rate-limit-config"
 import { imageUrlSchema, parseBody } from "@/lib/validation"
 import { classifyPhoto } from "@/lib/item-classifier"
+
+const PERISHABLE_MIN_CONFIDENCE = 0.5
 import { MEDICINE_BLOCKED_MESSAGE } from "@/lib/prohibited"
 import { medicineFlagLine, recordMedicineFlag } from "@/lib/prohibited-flags"
 
@@ -71,7 +73,9 @@ export async function POST(req: NextRequest) {
       tags: [],
       brand: null,
       brandEvidence: null,
-      perishable: result.category === "FOOD",
+      // Only a confident FOOD answer pre-ticks "perishable" (1 Dec 2026); a
+      // shaky one leaves it for the person to tick.
+      perishable: result.category === "FOOD" && result.confidence >= PERISHABLE_MIN_CONFIDENCE,
       quantity: null,
       unit: null,
       categoryConfidence: Math.round(result.confidence * 100),
