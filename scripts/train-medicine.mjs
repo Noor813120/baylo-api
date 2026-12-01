@@ -88,11 +88,24 @@ const { AutoTokenizer, AutoProcessor, CLIPTextModelWithProjection, CLIPVisionMod
 const unit = (v) => { const n = Math.hypot(...v) || 1; return v.map((x) => x / n) }
 const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0)
 
+// Shows each file as it downloads (the first run fetches ~100 MB from Hugging Face).
+const seen = new Map()
+const progress_callback = (p) => {
+  if (p.status === "initiate") console.log(`[medicine] getting ${p.file} ...`)
+  else if (p.status === "progress" && p.total) {
+    const pct = Math.floor(p.progress / 10) * 10
+    if (seen.get(p.file) !== pct) { seen.set(p.file, pct); console.log(`  ${p.file} ${pct}% of ${(p.total / 1e6).toFixed(1)} MB`) }
+  } else if (p.status === "done") console.log(`  ${p.file} done`)
+}
+
+let text
 async function textEmbeddings(prompts) {
-  const tok = await AutoTokenizer.from_pretrained(MODEL)
-  const model = await CLIPTextModelWithProjection.from_pretrained(MODEL, { dtype: "q8" })
-  const inputs = tok(prompts, { padding: true, truncation: true })
-  const { text_embeds } = await model(inputs)
+  text ??= {
+    tok: await AutoTokenizer.from_pretrained(MODEL, { progress_callback }),
+    model: await CLIPTextModelWithProjection.from_pretrained(MODEL, { dtype: "q8", progress_callback }),
+  }
+  const inputs = text.tok(prompts, { padding: true, truncation: true })
+  const { text_embeds } = await text.model(inputs)
   const d = text_embeds.dims[1]
   return prompts.map((_, i) => unit(Array.from(text_embeds.data.slice(i * d, (i + 1) * d))))
 }
@@ -100,8 +113,8 @@ async function textEmbeddings(prompts) {
 let vision
 async function imageEmbedding(src) {
   vision ??= {
-    proc: await AutoProcessor.from_pretrained(MODEL),
-    model: await CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: "q8" }),
+    proc: await AutoProcessor.from_pretrained(MODEL, { progress_callback }),
+    model: await CLIPVisionModelWithProjection.from_pretrained(MODEL, { dtype: "q8", progress_callback }),
   }
   const img = await RawImage.read(src)
   const { image_embeds } = await vision.model(await vision.proc(img))
@@ -127,7 +140,7 @@ if (args[0] === "--test") {
   process.exit(0)
 }
 
-console.log("[medicine] embedding prompts ...")
+console.log("[medicine] loading the CLIP text model (first run downloads it) ...")
 const w = { med_text: await textEmbeddings(MEDICINE), neg_text: await textEmbeddings(ALLOWED), threshold: 0.6 }
 
 const cachePath = resolve(root, "ml-data/embeddings.json")
