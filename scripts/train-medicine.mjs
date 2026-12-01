@@ -1,6 +1,9 @@
 // Teach the photo model to spot medicine (1 Dec 2026).
 //
-//   npm i --no-save @huggingface/transformers
+//   One time, in a folder NEXT TO this repo (so the API's node_modules is
+//   never touched; installing into it can hang on Windows file locks):
+//     mkdir ..\ml-tools; cd ..\ml-tools; npm init -y; npm i @huggingface/transformers
+//   Then, back in this repo:
 //   node scripts/train-medicine.mjs                 (writes models/medicine-model.json)
 //   node scripts/train-medicine.mjs --test a.jpg b.jpg   (scores your own photos)
 //
@@ -9,13 +12,15 @@
 // "medicine" prompts against "allowed look-alike" prompts, so vitamins,
 // lotion, candy, a tablet computer and phone cases are not caught.
 //
-// Calibration: if ml-data/items.csv exists (scripts/export-training-data.ts),
-// every Baylo listing photo is scored and the threshold is set ABOVE the
-// highest-scoring real listing, so nothing already on Baylo would be blocked.
+// Calibration: if ml-data/embeddings.json exists (npm run retrain:category
+// writes it: every live listing photo, embedded by the same model), every
+// Baylo listing photo is scored and the threshold is set ABOVE the highest-
+// scoring real listing, so nothing already on Baylo would be blocked.
 // Without it the threshold is a cautious 0.6.
 import { readFileSync, writeFileSync, existsSync } from "node:fs"
 import { resolve, dirname } from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { createRequire } from "node:module"
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 const OUT = resolve(root, "models/medicine-model.json")
@@ -67,10 +72,15 @@ const ALLOWED = [
 ]
 
 let tf
-try {
-  tf = await import("@huggingface/transformers")
-} catch {
-  console.error("First run:  npm i --no-save @huggingface/transformers")
+for (const from of [resolve(root, "package.json"), resolve(root, "../ml-tools/package.json")]) {
+  try {
+    const entry = createRequire(from).resolve("@huggingface/transformers")
+    tf = await import(pathToFileURL(entry).href)
+    break
+  } catch { /* try the next place */ }
+}
+if (!tf) {
+  console.error("Install it once, next to this repo:\n  mkdir ..\\ml-tools; cd ..\\ml-tools; npm init -y; npm i @huggingface/transformers")
   process.exit(1)
 }
 const { AutoTokenizer, AutoProcessor, CLIPTextModelWithProjection, CLIPVisionModelWithProjection, RawImage } = tf
@@ -120,21 +130,16 @@ if (args[0] === "--test") {
 console.log("[medicine] embedding prompts ...")
 const w = { med_text: await textEmbeddings(MEDICINE), neg_text: await textEmbeddings(ALLOWED), threshold: 0.6 }
 
-const csvPath = resolve(root, "ml-data/items.csv")
-if (existsSync(csvPath)) {
-  const lines = readFileSync(csvPath, "utf8").split(/\r?\n/)
-  const urls = [...new Set(lines.slice(1).map((l) => (l.match(/https?:\/\/[^,"]+/) ?? [])[0]).filter(Boolean))]
-  console.log(`[medicine] scoring ${urls.length} Baylo listing photos ...`)
-  const scores = []
-  for (const [i, u] of urls.entries()) {
-    try { scores.push([score(w, await imageEmbedding(u)), u]) } catch { /* unreachable photo */ }
-    if ((i + 1) % 25 === 0) console.log(`  ${i + 1}/${urls.length}`)
-  }
-  scores.sort((a, b) => b[0] - a[0])
-  console.log("[medicine] highest-scoring real listings (should NOT be medicine):")
+const cachePath = resolve(root, "ml-data/embeddings.json")
+if (existsSync(cachePath)) {
+  const cache = JSON.parse(readFileSync(cachePath, "utf8"))
+  const scores = Object.entries(cache).map(([u, e]) => [score(w, e), u]).sort((a, b) => b[0] - a[0])
+  console.log(`[medicine] scored ${scores.length} Baylo listing photos. Highest (these should NOT be medicine):`)
   for (const [s, u] of scores.slice(0, 5)) console.log(`  ${(s * 100).toFixed(1)}%  ${u}`)
   const top = scores[0]?.[0] ?? 0
   w.threshold = Math.min(0.9, Math.max(0.6, Math.round((top + 0.05) * 100) / 100))
+} else {
+  console.log("[medicine] no ml-data/embeddings.json (run npm run retrain:category first to calibrate); using 0.6")
 }
 w.about = `Medicine check for /api/ai/identify (${new Date().toISOString().slice(0, 10)}): CLIP ViT-B/32 zero-shot, ${MEDICINE.length} medicine prompts vs ${ALLOWED.length} allowed look-alikes. Blocks at ${w.threshold}.`
 writeFileSync(OUT, JSON.stringify(w))
