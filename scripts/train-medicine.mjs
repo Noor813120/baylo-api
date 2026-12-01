@@ -69,6 +69,30 @@ const ALLOWED = [
   "a photo of a perfume bottle",
   "a photo of a first aid kit bandage",
   "a photo of a face mask",
+  // Packaged things that look like medicine packs to the model (1 Dec 2026:
+  // a pack of seaweed snacks scored 89.5% before these were added).
+  "a photo of packaged snacks",
+  "a photo of seaweed snack packs",
+  "a photo of a bag of chips",
+  "a photo of instant noodles packs",
+  "a photo of coffee sachets",
+  "a photo of candy wrappers",
+  "a photo of biscuits in a pack",
+  "a photo of a chocolate bar",
+  "a photo of canned goods",
+  "a photo of a juice box",
+  "a photo of grocery items",
+  "a photo of sauce bottles and condiments",
+  "a photo of dumbbells and gym weights",
+  "a photo of a cooler box",
+  "a photo of a bluetooth speaker",
+  "a photo of a small box product package",
+  "a photo of stationery and pens",
+  "a photo of a charger and cables",
+  "a photo of skincare products",
+  "a photo of a toothbrush and toothpaste",
+  "a photo of pet food",
+  "a photo of seeds and gardening supplies",
 ]
 
 let tf
