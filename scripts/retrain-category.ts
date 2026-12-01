@@ -130,20 +130,62 @@ async function main() {
   const ids = [...new Set(rows.map((r) => r.item))].sort()
   const fold = new Map(ids.map((id, i) => [id, i % 5]))
   let top1 = 0, top3 = 0
+  const perCat = cats.map(() => ({ n: 0, top1: 0, top3: 0 }))
+  const confusions = new Map<string, number>()
   for (let f = 0; f < 5; f++) {
     const train = rows.filter((r) => fold.get(r.item) !== f)
     const test = rows.filter((r) => fold.get(r.item) === f)
     const m = fit(train, K, D)
     for (const r of test) {
       const order = predict(m, r.e).map((x, k) => [x, k]).sort((a, b) => b[0] - a[0]).map(([, k]) => k)
-      if (order[0] === r.cat) top1++
-      if (order.slice(0, 3).includes(r.cat)) top3++
+      perCat[r.cat].n++
+      if (order[0] === r.cat) { top1++; perCat[r.cat].top1++ }
+      else {
+        const key = `${cats[r.cat]} -> ${cats[order[0]]}`
+        confusions.set(key, (confusions.get(key) ?? 0) + 1)
+      }
+      if (order.slice(0, 3).includes(r.cat)) { top3++; perCat[r.cat].top3++ }
     }
     console.log(`  fold ${f + 1}/5 done`)
   }
   const acc1 = top1 / rows.length, acc3 = top3 / rows.length
   const prev = Number(/([\d.]+)% top-1/.exec(current.about ?? "")?.[1] ?? 0) / 100
   console.log(`[retrain] cross-validated: ${(acc1 * 100).toFixed(1)}% top-1, ${(acc3 * 100).toFixed(1)}% top-3 (current model: ${(prev * 100).toFixed(1)}% top-1)`)
+
+  // The report (1 Dec 2026): a file to open and show, committed with the model.
+  const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(0)}%` : "-")
+  const report = [
+    `# Photo category model: accuracy report`,
+    ``,
+    `Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC by \`npm run retrain:category\`.`,
+    ``,
+    `**How it was tested:** 5-fold cross-validation grouped by listing. Every listing's photos were guessed by a model that never saw that listing, through the same pipeline /api/ai/identify uses (0.5 x classifier trained on Baylo photos + 0.5 x zero-shot prompts).`,
+    ``,
+    `| | Result |`,
+    `|---|---|`,
+    `| Photos tested | ${rows.length} (from ${listings} listings) |`,
+    `| Right on the first guess | **${(acc1 * 100).toFixed(1)}%** |`,
+    `| Right category in the top 3 | **${(acc3 * 100).toFixed(1)}%** |`,
+    `| Previous model, first guess | ${(prev * 100).toFixed(1)}% |`,
+    ``,
+    `## By category`,
+    ``,
+    `| Category | Photos | First guess right | In top 3 |`,
+    `|---|---:|---:|---:|`,
+    ...cats.map((c, k) => ({ c, ...perCat[k] })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n)
+      .map((x) => `| ${x.c} | ${x.n} | ${pct(x.top1, x.n)} | ${pct(x.top3, x.n)} |`),
+    ``,
+    `## Most common mix-ups`,
+    ``,
+    `| Actual -> guessed | Times |`,
+    `|---|---:|`,
+    ...[...confusions.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `| ${k} | ${v} |`),
+    ``,
+    `Categories with few photos are the least reliable; every new listing is more training data for the next run.`,
+    ``,
+  ].join("\n")
+  writeFileSync(resolve(__dirname, "../models/category-report.md"), report)
+  console.log("[retrain] wrote models/category-report.md")
 
   if (acc1 < prev - 0.01 && !FORCE) {
     console.log("[retrain] lower than the current model, so nothing was written. Add --force to write anyway.")

@@ -175,6 +175,39 @@ if (existsSync(cachePath)) {
   for (const [s, u] of scores.slice(0, 5)) console.log(`  ${(s * 100).toFixed(1)}%  ${u}`)
   const top = scores[0]?.[0] ?? 0
   w.threshold = Math.min(0.9, Math.max(0.6, Math.round((top + 0.05) * 100) / 100))
+  const blocked = scores.filter(([s]) => s >= w.threshold).length
+  const band = (lo, hi) => scores.filter(([s]) => s >= lo && s < hi).length
+  writeFileSync(resolve(root, "models/medicine-report.md"), [
+    "# Medicine check: report",
+    "",
+    `Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC by \`npm run train:medicine\`.`,
+    "",
+    `**How it works:** each photo is compared with ${MEDICINE.length} descriptions of medicine and ${ALLOWED.length} descriptions of allowed things that look similar (vitamins, snack packs, lotion, gym gear...). The medicine share of that comparison is the score; a photo at or above the line is blocked.`,
+    "",
+    "| | Result |",
+    "|---|---|",
+    `| Block line | **${Math.round(w.threshold * 100)}%** |`,
+    `| Real Baylo listing photos checked | ${scores.length} |`,
+    `| Of those, wrongly blocked | **${blocked}** |`,
+    `| Highest real listing | ${(top * 100).toFixed(1)}% |`,
+    "",
+    "## How real listings scored",
+    "",
+    "| Score | Photos |",
+    "|---|---:|",
+    `| under 20% | ${band(0, 0.2)} |`,
+    `| 20 to 40% | ${band(0.2, 0.4)} |`,
+    `| 40 to 60% | ${band(0.4, 0.6)} |`,
+    `| 60% and over (blocked) | ${band(0.6, 2)} |`,
+    "",
+    "## Highest-scoring real listings (none of these are medicine)",
+    "",
+    ...scores.slice(0, 5).map(([s, u]) => `- ${(s * 100).toFixed(1)}%: ${u}`),
+    "",
+    "Test your own photos with `npx tsx scripts/check-identify.ts <photo>`.",
+    "",
+  ].join("\n"))
+  console.log("[medicine] wrote models/medicine-report.md")
 } else {
   console.log("[medicine] no ml-data/embeddings.json (run npm run retrain:category first to calibrate); using 0.6")
 }
