@@ -15,7 +15,8 @@
     "present": "next build && next start -H 0.0.0.0",
     "lint": "eslint",
     "seed": "tsx prisma/seed.ts",
-    "models": "node scripts/fetch-models.mjs"
+    "models": "node scripts/fetch-models.mjs",
+    "train:medicine": "node scripts/train-medicine.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.2",

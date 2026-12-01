@@ -58,6 +58,10 @@ model User {
   /// the green online dot and "Active 2h ago". Stamped by resolveSession() at
   /// most once a minute; null until the first request after the column landed.
   lastSeenAt  DateTime?
+  /// Times this account tried to list a medicine (1 Dec 2026, owner-approved).
+  /// The third files a report for an admin; see recordMedicineFlag() in
+  /// @/lib/prohibited-flags. Never decremented by the app.
+  medicineFlags Int @default(0)
   bio         String?  @db.Text
   location    String?
 

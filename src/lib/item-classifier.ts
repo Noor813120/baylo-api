@@ -49,7 +49,11 @@ interface Weights {
 
 type Ort = typeof import("onnxruntime-web")
 type Session = import("onnxruntime-web").InferenceSession
-let loaded: Promise<{ ort: Ort; s: Session; w: Weights } | null> | null = null
+/** The medicine check (1 Dec 2026), written by scripts/train-medicine.mjs. Optional: absent means no photo check. */
+const MEDICINE = path.join(process.cwd(), "models", "medicine-model.json")
+interface MedicineWeights { med_text: number[][]; neg_text: number[][]; threshold: number }
+
+let loaded: Promise<{ ort: Ort; s: Session; w: Weights; med: MedicineWeights | null } | null> | null = null
 
 function load() {
   if (!loaded) {
@@ -62,7 +66,8 @@ function load() {
       ort.env.wasm.numThreads = 1
       const s = await ort.InferenceSession.create(MODEL, { executionProviders: ["wasm"] })
       const w = JSON.parse(readFileSync(WEIGHTS, "utf8")) as Weights
-      return { ort, s, w }
+      const med = existsSync(MEDICINE) ? (JSON.parse(readFileSync(MEDICINE, "utf8")) as MedicineWeights) : null
+      return { ort, s, w, med }
     })().catch((err) => {
       console.error("[classifier] could not load:", err)
       loaded = null
@@ -104,6 +109,8 @@ export interface Classification {
   top3: { category: string; confidence: number }[]
   /** A generic item name to start the title from, e.g. "Electric fan". */
   name: string
+  /** 0..1 that the photo is medicine, and whether that blocks it. Null without the medicine model. */
+  medicine: { score: number; blocked: boolean } | null
 }
 
 /** The photo's category and a starting name; null when the model is unavailable. */
@@ -128,5 +135,12 @@ export async function classifyPhoto(image: Buffer): Promise<Classification | nul
     if (s > bestScore) { bestScore = s; bestName = j }
   })
   const n = m.w.names[bestName]
-  return { category: top3[0].category, confidence: top3[0].confidence, top3, name: n.charAt(0).toUpperCase() + n.slice(1) }
+  let medicine: Classification["medicine"] = null
+  if (m.med) {
+    // Medicine prompts against allowed look-alikes; the medicine share of the softmax.
+    const z = softmax([...m.med.med_text, ...m.med.neg_text].map((t) => 100 * dot(t, e)))
+    const score = z.slice(0, m.med.med_text.length).reduce((a, b) => a + b, 0)
+    medicine = { score: Math.round(score * 100) / 100, blocked: score >= m.med.threshold }
+  }
+  return { category: top3[0].category, confidence: top3[0].confidence, top3, name: n.charAt(0).toUpperCase() + n.slice(1), medicine }
 }
