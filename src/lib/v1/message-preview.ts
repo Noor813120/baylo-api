@@ -27,6 +27,8 @@ const KNOWN: Record<string, MessageKind> = {
   audio: "voice",
   offer: "offer",
   offer_update: "offer_update",
+  // A meetup suggestion line (1 Dec 2026): a trade event like offer_update.
+  meetup_update: "offer_update",
   shared_post: "shared_post",
   post: "shared_post",
 }
@@ -59,13 +61,19 @@ export function describeMessage(content: string): { kind: MessageKind; preview: 
     case "offer":
       return { kind, preview: "Sent a trade offer" }
     case "offer_update": {
+      if (payload.type === "meetup_update") {
+        const hub = (payload as { hubName?: unknown }).hubName
+        return { kind, preview: typeof hub === "string" && hub ? `Suggested meeting at ${hub}` : "Suggested a meeting place" }
+      }
       const status = (payload as { status?: unknown }).status
       const s = typeof status === "string" ? status.toLowerCase() : null
+      const countered = (payload as { countered?: unknown }).countered === true
       return {
         kind,
         preview:
           s === "accepted" ? "Accepted the offer"
-          : s === "declined" ? "Declined the offer"
+          : s === "declined" ? (countered ? "Sent a counter-offer" : "Declined the offer")
+          : s === "withdrawn" ? "Withdrew the offer"
           : "Updated the offer",
       }
     }

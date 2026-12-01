@@ -9,6 +9,7 @@ import { dealByAnyId, expireStaleOffers } from "@/lib/offers"
 import { ok, unauthenticated, notFound, conflict, fail } from "@/lib/v1/envelope"
 import { resolveTradeParticipant } from "@/lib/trade-participant"
 import { parseJsonBody } from "@/lib/v1/body"
+import { createSystemMessage } from "@/lib/system-message"
 
 export const dynamic = "force-dynamic"
 
@@ -84,6 +85,7 @@ export async function POST(
       offeredBracket: true,
       targetBracket: true,
       requestedItem: { select: { title: true } },
+      sender: { select: { name: true } },
     },
   })
   // A deal with no offer phase (a legacy direct trade request) is not an offer.
@@ -165,10 +167,53 @@ export async function POST(
   // This handler has no try: a trigger that threw before returning a promise
   // (which `.catch()` never saw) reached Next as a bare 500 after the withdraw
   // was saved. notifyUser() cannot throw. See @/lib/realtime.
-  await notifyUser(offer.receiverId, "offer-updated", {
+  // A line in the thread for both of them (1 Dec 2026): "You withdrew your
+  // offer" / "John withdrew their offer". Without it the thread still read
+  // whatever came last, which after a counter-offer was "You declined".
+  // Best-effort: the withdrawal is already saved.
+  const actorName = offer.sender?.name ?? "They"
+  const content = JSON.stringify({
+    type: "offer_update",
     offerId: offer.id,
+    tradeId: null,
     status: "WITHDRAWN",
+    actorName,
+    accepterId: offer.senderId,
+    accepterName: actorName,
+    requestedItemTitle: offer.requestedItem?.title ?? null,
   })
+  const [toReceiver, toSender] = await Promise.all([
+    createSystemMessage({
+      eventKey: `offer-update:${offer.id}:WITHDRAWN:${offer.receiverId}`,
+      senderId: offer.senderId,
+      receiverId: offer.receiverId,
+      content,
+    }).catch(() => null),
+    createSystemMessage({
+      eventKey: `offer-update:${offer.id}:WITHDRAWN:${offer.senderId}`,
+      senderId: offer.receiverId,
+      receiverId: offer.senderId,
+      content,
+      read: true,
+    }).catch(() => null),
+  ])
+  const wire = (m: NonNullable<typeof toReceiver>) => ({
+    id: m.id,
+    content: m.content,
+    senderId: m.senderId,
+    receiverId: m.receiverId,
+    createdAt: m.createdAt.toISOString(),
+  })
+
+  await Promise.all([
+    notifyUser(offer.receiverId, "offer-updated", {
+      offerId: offer.id,
+      status: "WITHDRAWN",
+      ...(toReceiver ? { systemMessage: wire(toReceiver) } : {}),
+    }),
+    ...(toReceiver ? [notifyUser(offer.receiverId, "new-message", wire(toReceiver))] : []),
+    ...(toSender ? [notifyUser(offer.senderId, "new-message", wire(toSender))] : []),
+  ])
 
   return ok(
     {

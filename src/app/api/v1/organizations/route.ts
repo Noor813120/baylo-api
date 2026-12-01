@@ -72,6 +72,16 @@ export const BUSINESS_CATEGORIES = [
   "OTHER",
 ] as const
 
+/**
+ * The categories a NEW shop may pick, or a shop may change to. Non-profit is
+ * left out (john, 1 Dec 2026): Baylo is item-for-item barter between traders.
+ * The enum value stays in the schema and the labels, so an older shop that
+ * already holds it still reads correctly.
+ */
+export const PICKABLE_BUSINESS_CATEGORIES = BUSINESS_CATEGORIES.filter(
+  (c): c is Exclude<(typeof BUSINESS_CATEGORIES)[number], "NONPROFIT"> => c !== "NONPROFIT",
+)
+
 export const BUSINESS_CATEGORY_LABEL: Record<(typeof BUSINESS_CATEGORIES)[number], string> = {
   SARI_SARI: "Sari-sari store",
   FOOD_AND_BEVERAGE: "Food & beverage",
@@ -106,7 +116,7 @@ export async function GET() {
     // Staff invitations were removed in schema v2. Always empty; kept on the
     // wire because shipped clients read the field.
     invitations: [],
-    businessCategories: BUSINESS_CATEGORIES.map((v) => ({
+    businessCategories: PICKABLE_BUSINESS_CATEGORIES.map((v) => ({
       value: v,
       label: BUSINESS_CATEGORY_LABEL[v],
     })),
@@ -166,7 +176,7 @@ export async function POST(req: NextRequest) {
   }
 
   const categoryRaw = String(form.get("businessCategory") ?? "")
-  if (!(BUSINESS_CATEGORIES as readonly string[]).includes(categoryRaw)) {
+  if (!(PICKABLE_BUSINESS_CATEGORIES as readonly string[]).includes(categoryRaw)) {
     return invalid(`"${categoryRaw}" is not a business category we accept.`)
   }
 
