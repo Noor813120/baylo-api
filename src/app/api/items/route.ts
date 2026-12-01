@@ -1,3 +1,4 @@
+import { cleanIncluded } from "@/lib/included"
 import { NextRequest, NextResponse, after } from "next/server"
 import { embedItemPhotos } from "@/lib/photo-similarity"
 import { headers } from "next/headers"
@@ -303,6 +304,7 @@ export async function POST(req: NextRequest) {
         // perishable never lands here — it was clamped instead.
         ...(needsReview ? { status: "PENDING_REVIEW" as const } : {}),
         wantedItems: body.wantedItems ?? null,
+        included: cleanIncluded(body.included),
         // Photos and their hashes are one table since schema v2. See @/lib/item-images.
         images: itemImagesCreate(body.images ?? [], hashRows),
         userId: authorId,

@@ -46,10 +46,12 @@ const MODEL_COUNT = 29
 // (owner-approved 1 Dec 2026).
 // 20261201400000_trade_counter_of: Trade.counterOfId (+ its two relation
 // fields), the offer a counter-offer answers (owner-approved 1 Dec 2026).
-const LAST_MIGRATION = "20261201400000_trade_counter_of"
-const MIGRATION_FOLDERS = 48
+// 20261201500000_item_included: Item.included, what comes with a listing
+// (the swap checklist, owner-approved 1 Dec 2026).
+const LAST_MIGRATION = "20261201500000_item_included"
+const MIGRATION_FOLDERS = 49
 const FIELDS: Record<string, number> = {
-  User: 56, Subscription: 7, Suspension: 8, Follow: 8, AuthToken: 10, Item: 37,
+  User: 56, Subscription: 7, Suspension: 8, Follow: 8, AuthToken: 10, Item: 38,
   ItemImage: 6, ItemWantedCategory: 4, Category: 5, Trade: 42, Message: 14,
   Notification: 12, Review: 11, SwapCode: 11, Like: 6, Comment: 10,
   LeafTransaction: 12, ModerationCase: 22, Block: 6, IdVerification: 22,

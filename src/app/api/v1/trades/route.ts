@@ -87,6 +87,12 @@ const ITEM_BRIEF = {
   images: ITEM_IMAGES,
   status: true,
   valueLeaves: true,
+  // What the listing says comes with it: the swap-code screen's tick boxes.
+  included: true,
+  // A perishable's amount becomes its own swap check ("12 pieces, as listed").
+  isPerishable: true,
+  quantity: true,
+  quantityUnit: true,
 } as const
 const USER_BRIEF = { id: true, name: true, avatar: true } as const
 /** USER_BRIEF plus what decides the PREMIUM tag; the rows never reach the wire. */
