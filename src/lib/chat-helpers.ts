@@ -41,8 +41,13 @@ export function describeMessage(content: string): string {
     case "offer": return "Sent a trade offer"
     case "offer_update": {
       const status = typeof (payload as { status?: unknown }).status === "string" ? (payload as { status: string }).status.toLowerCase() : "updated"
-      return status === "accepted" ? "Offer accepted" : status === "declined" ? "Offer declined" : "Offer updated"
+      const countered = (payload as { countered?: unknown }).countered === true
+      return status === "accepted" ? "Offer accepted"
+        : status === "declined" ? (countered ? "Counter-offer sent" : "Offer declined")
+        : status === "withdrawn" ? "Offer withdrawn"
+        : "Offer updated"
     }
+    case "meetup_update": return "Suggested a meeting place"
     case "trade_completed": return "Trade completed"
     case "image": return "Sent an image"
     case "voice": return "Sent a voice message"

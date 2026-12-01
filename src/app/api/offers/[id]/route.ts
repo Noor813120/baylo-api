@@ -415,6 +415,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         })
       : null
     const firstImage = (raw: ImagesLike) => toImageUrls(raw)[0] ?? null
+    // A decline that is part of a counter-offer: the counter route links the
+    // new offer (counterOfId) BEFORE it declines this one, so the link is the
+    // proof. Read from the database, not the body, so no client can fake it.
+    const countered =
+      action === "decline" &&
+      (await prisma.trade.count({ where: { counterOfId: offer.id } })) > 0
 
     // Notify sender — link uses ?partner= format so NotifPanel opens the chat dock
     await prisma.notification.create({
@@ -425,7 +431,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         message:
           action === "accept"
             ? `accepted your offer on "${offer.requestedItem.title}"`
-            : `declined your offer on "${offer.requestedItem.title}"` +
+            : `${countered ? "countered" : "declined"} your offer on "${offer.requestedItem.title}"` +
               (fee > 0 && proposerPays
                 ? ` — your ${fee}-point bridging fee is back in your balance`
                 : ""),
@@ -453,6 +459,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       offerId,
       tradeId: tradeRecord?.id ?? null,
       status: newStatus,
+      // Declined BY a counter-offer: the thread says "countered", not "declined".
+      ...(countered ? { countered: true } : {}),
       actorName,
       accepterId: offer.receiverId,
       proposerName: offer.sender?.name ?? "They",

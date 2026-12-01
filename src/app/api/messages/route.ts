@@ -158,61 +158,67 @@ export async function POST(req: NextRequest) {
       if (original === 0) return NextResponse.json({ error: "The message you replied to is gone" }, { status: 404 })
     }
 
-    const message = await prisma.$transaction(async (tx) => {
-      return tx.message.create({
-        data: {
-          senderId,
-          receiverId,
-          content,
-          tradeId: tradeId || null,
-          replyToId: replyToId || null,
-        },
-        include: { replyTo: { select: { id: true, content: true, senderId: true } } },
-      })
-    })
-
-    await prisma.notification.updateMany({
-      where: {
-        userId: receiverId,
-        actorId: senderId,
-        read: false,
-        ...chatMessageNotificationWhere(),
-      },
-      data: { read: true },
-    })
-
-    // ONE unread "sent you a message" row per sender: the older ones were just
-    // marked read above. Creating it is what sends the PUSH -- the Prisma hook
-    // in @/lib/prisma calls @/lib/push on every notification.create -- and
-    // without it a chat reached the phone only while the app was open
-    // (Pusher). The bell still hides these rows (excludeDirectMessageNotifications
-    // in @/lib/inbox), a muted chat is still filtered in @/lib/push, and the
-    // push text is "<name> sent you a message", never the message body.
-    // A story reply (the app's `story_reply` payload) says so instead, and a
-    // reaction carries its emoji: "Aj reacted to your story: ❤️". Still never
-    // the reply's text.
-    const notificationText = (() => {
-      const payload = tryParseMsg(content)
-      if (payload?.type !== "story_reply") return CHAT_NOTIFICATION_TEXT
-      const raw = (payload as { reaction?: unknown }).reaction
-      const reaction = typeof raw === "string" ? raw.trim() : ""
-      // An emoji, not a sentence: short and no letters or digits.
-      if (reaction && reaction.length <= 8 && !/[\p{L}\p{N}]/u.test(reaction)) {
-        return `${STORY_REACTION_PREFIX}: ${reaction}`
-      }
-      return reaction ? STORY_REACTION_PREFIX : STORY_REPLY_TEXT
-    })()
-    await prisma.notification.create({
+    // One create: no transaction needed (it was one more round trip per send).
+    const message = await prisma.message.create({
       data: {
-        userId: receiverId,
-        actorId: senderId,
-        type: "NEW_MESSAGE",
-        message: notificationText,
-        link: `/dashboard/messages?partner=${encodeURIComponent(senderId)}`,
-        entityType: "conversation",
-        entityId: senderId,
+        senderId,
+        receiverId,
+        content,
+        tradeId: tradeId || null,
+        replyToId: replyToId || null,
       },
+      include: { replyTo: { select: { id: true, content: true, senderId: true } } },
     })
+
+    // SPEED (1 Dec 2026): everything below used to run one query after another
+    // before the phone heard back, so each send waited on four or five round
+    // trips. The message is saved now; the notification rows and the realtime
+    // event run side by side, and a failure in the notification rows no longer
+    // turns a saved message into a 500 (which made the phone send it again).
+    const notificationWork = (async () => {
+      await prisma.notification.updateMany({
+        where: {
+          userId: receiverId,
+          actorId: senderId,
+          read: false,
+          ...chatMessageNotificationWhere(),
+        },
+        data: { read: true },
+      })
+
+      // ONE unread "sent you a message" row per sender: the older ones were just
+      // marked read above. Creating it is what sends the PUSH -- the Prisma hook
+      // in @/lib/prisma calls @/lib/push on every notification.create -- and
+      // without it a chat reached the phone only while the app was open
+      // (Pusher). The bell still hides these rows (excludeDirectMessageNotifications
+      // in @/lib/inbox), a muted chat is still filtered in @/lib/push, and the
+      // push text is "<name> sent you a message", never the message body.
+      // A story reply (the app's `story_reply` payload) says so instead, and a
+      // reaction carries its emoji: "Aj reacted to your story: ❤️". Still never
+      // the reply's text.
+      const notificationText = (() => {
+        const payload = tryParseMsg(content)
+        if (payload?.type !== "story_reply") return CHAT_NOTIFICATION_TEXT
+        const raw = (payload as { reaction?: unknown }).reaction
+        const reaction = typeof raw === "string" ? raw.trim() : ""
+        // An emoji, not a sentence: short and no letters or digits.
+        if (reaction && reaction.length <= 8 && !/[\p{L}\p{N}]/u.test(reaction)) {
+          return `${STORY_REACTION_PREFIX}: ${reaction}`
+        }
+        return reaction ? STORY_REACTION_PREFIX : STORY_REPLY_TEXT
+      })()
+      await prisma.notification.create({
+        data: {
+          userId: receiverId,
+          actorId: senderId,
+          type: "NEW_MESSAGE",
+          message: notificationText,
+          link: `/dashboard/messages?partner=${encodeURIComponent(senderId)}`,
+          entityType: "conversation",
+          entityId: senderId,
+        },
+      })
+    })().catch((error) => console.error("[messages] notification rows failed", error))
 
     // The backing row carries the shop's name and its logo in `avatar`; the
     // session carries the person's. Only the shop case costs a read.
@@ -234,7 +240,7 @@ export async function POST(req: NextRequest) {
     }
     // The message is saved. A 500 here made the phone keep the draft and a
     // second tap saved it twice. See @/lib/realtime.
-    await notifyUser(receiverId, "new-message", payload)
+    await Promise.all([notificationWork, notifyUser(receiverId, "new-message", payload)])
 
     return NextResponse.json(message, { status: 201 })
   } catch {

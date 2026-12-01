@@ -10,6 +10,8 @@ import { resolveTradeParticipant } from "@/lib/trade-participant"
 import { v1Hub } from "@/lib/safe-zones"
 import { MAX_MEETUP_COUNTERS, MEETUP_SELECT, allHubs, fairMeetupHub, listingHubIds, proposableHub, v1MeetupPlan, type FairHub } from "@/lib/meetup"
 import { notifyMeetupChanged } from "@/lib/meetup-events"
+import { createSystemMessage } from "@/lib/system-message"
+import { notifyUser } from "@/lib/realtime"
 
 export const dynamic = "force-dynamic"
 
@@ -384,6 +386,19 @@ async function proposeMeetup(
     // client will retry, which would then write the same plan twice.
   })
 
+  // A line in their chat for both sides (1 Dec 2026): "John suggested Mactan
+  // Newtown, Tue 1 Dec, 13:00 -- Check it". The push alone was easy to miss and
+  // left nothing in the thread. Best-effort, like the notification above.
+  await postMeetupLine({
+    tradeId: trade.id,
+    actorId: viewerId,
+    partnerId,
+    hubId,
+    hubName: check.hub.name,
+    at,
+    replaces: !!replaces,
+  })
+
   // The partner's phone learns NOW, not on its next pull. See lib/meetup-events.
   await notifyMeetupChanged(partnerId, { tradeId: trade.id, kind: "proposed", actorId: viewerId })
 
@@ -406,4 +421,63 @@ function counterState(
 
 function wireFairHub(f: FairHub | null) {
   return f ? { hub: v1Hub(f.hub), kmFromYours: f.kmFromYours, kmFromTheirs: f.kmFromTheirs, shared: f.shared } : null
+}
+
+/**
+ * The chat line for a new meetup suggestion: one copy to each side, the
+ * suggester's written read. `meetup_update` payload; the app draws it as an
+ * event line with a link to the trade.
+ */
+async function postMeetupLine(input: {
+  tradeId: string
+  actorId: string
+  partnerId: string
+  hubId: string
+  hubName: string
+  at: Date
+  replaces: boolean
+}) {
+  try {
+    const actor = await prisma.user.findUnique({ where: { id: input.actorId }, select: { name: true } })
+    const content = JSON.stringify({
+      type: "meetup_update",
+      kind: input.replaces ? "countered" : "proposed",
+      tradeId: input.tradeId,
+      actorId: input.actorId,
+      actorName: actor?.name ?? "They",
+      hubName: input.hubName,
+      at: input.at.toISOString(),
+    })
+    const key = `meetup-proposed:${input.tradeId}:${input.hubId}:${input.at.toISOString()}`
+    const [toPartner, toActor] = await Promise.all([
+      createSystemMessage({
+        eventKey: `${key}:${input.partnerId}`,
+        senderId: input.actorId,
+        receiverId: input.partnerId,
+        tradeId: input.tradeId,
+        content,
+      }),
+      createSystemMessage({
+        eventKey: `${key}:${input.actorId}`,
+        senderId: input.partnerId,
+        receiverId: input.actorId,
+        tradeId: input.tradeId,
+        content,
+        read: true,
+      }),
+    ])
+    const wire = (m: typeof toPartner) => ({
+      id: m.id,
+      content: m.content,
+      senderId: m.senderId,
+      receiverId: m.receiverId,
+      createdAt: m.createdAt.toISOString(),
+    })
+    await Promise.all([
+      notifyUser(input.partnerId, "new-message", wire(toPartner)),
+      notifyUser(input.actorId, "new-message", wire(toActor)),
+    ])
+  } catch (error) {
+    console.error("[meetup] chat line failed", input.tradeId, error)
+  }
 }

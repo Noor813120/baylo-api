@@ -1,4 +1,4 @@
-import { BUSINESS_CATEGORIES, BUSINESS_CATEGORY_LABEL } from "@/app/api/v1/organizations/route"
+import { BUSINESS_CATEGORY_LABEL, PICKABLE_BUSINESS_CATEGORIES } from "@/app/api/v1/organizations/route"
 import { BRACKET_COUNT, PREMIUM_MIN_BRACKET, bracketCeilings } from "@/lib/brackets"
 import { CATEGORY_VALUES } from "@/lib/validation"
 import { CATEGORY_LABELS } from "@/lib/v1/taxonomy"
@@ -36,7 +36,7 @@ function bracketTable(): string {
 
 const categories = CATEGORY_VALUES.map((c) => `${c} = ${CATEGORY_LABELS[c]}`).join("\n")
 
-const shopTypes = BUSINESS_CATEGORIES.map((c) => `${c} = ${BUSINESS_CATEGORY_LABEL[c]}`).join("\n")
+const shopTypes = PICKABLE_BUSINESS_CATEGORIES.map((c) => `${c} = ${BUSINESS_CATEGORY_LABEL[c]}`).join("\n")
 
 export function assistantSystemPrompt(): string {
   const brackets = bracketTable()
@@ -58,7 +58,7 @@ A gift or occasion is not a category. Pick the categories the gift would likely 
 
 ## Other filters
 - perishable: true means food, flowers or produce with a short trade window of 6 or 24 hours; false means standard items only; null means both. "Fresh", "today" or "ulam" suggest true. This is separate from the FOOD category, and the two can be combined.
-- orgsOnly: true shows only listings from Organizations (shops, cooperatives, non-profits) instead of individual people. Use it for "from a shop", "store" or "business".
+- orgsOnly: true shows only listings from Organizations (shops and cooperatives) instead of individual people. Use it for "from a shop", "store" or "business".
 - businessCategories: kinds of shop, and only meaningful together with orgsOnly. Values:
 ${shopTypes}
 - condition: one of NEW, LIKE_NEW, GOOD, FAIR, POOR, or null. Only one value is possible, so for "at least good condition" pick GOOD.

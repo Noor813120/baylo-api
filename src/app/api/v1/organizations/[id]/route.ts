@@ -6,7 +6,7 @@ import { parseBody } from "@/lib/validation"
 import { isAllowedImageUrl } from "@/lib/safe-image-url"
 import { ok, unauthenticated, invalid, notFound, conflict } from "@/lib/v1/envelope"
 import { isOrgOwner } from "@/lib/organizations"
-import { BUSINESS_CATEGORIES, MAX_NAME, normaliseDti } from "@/app/api/v1/organizations/route"
+import { BUSINESS_CATEGORIES, PICKABLE_BUSINESS_CATEGORIES, MAX_NAME, normaliseDti } from "@/app/api/v1/organizations/route"
 import type { BusinessCategory } from "@/lib/v1/browse-query"
 
 export const dynamic = "force-dynamic"
@@ -59,7 +59,10 @@ const patchSchema = z.strictObject({
   bannerUrl: imageField,
   description: z.union([z.string().trim().max(MAX_DESCRIPTION), z.null()]).optional(),
   name: z.string().trim().min(2).max(MAX_NAME).optional(),
-  businessCategory: z.enum(BUSINESS_CATEGORIES).optional(),
+  businessCategory: z
+    .enum(BUSINESS_CATEGORIES)
+    .refine((c) => (PICKABLE_BUSINESS_CATEGORIES as readonly string[]).includes(c), "Pick another business category.")
+    .optional(),
   dtiRegistrationNumber: z.string().optional(),
 })
 
