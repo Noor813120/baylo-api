@@ -10,6 +10,7 @@ import prisma from "@/lib/prisma"
 import { awardTaskAsync } from "@/lib/tasks"
 import { settleQuestsAsync } from "@/lib/quests"
 import { createItemSchema, parseBody, categorySchema } from "@/lib/validation"
+import { MEDICINE_BLOCKED_MESSAGE, medicineWord } from "@/lib/prohibited"
 import { imageHashRows } from "@/lib/image-hashes"
 import { itemImagesCreate } from "@/lib/item-images"
 import { wantedCategoriesCreate } from "@/lib/wanted-categories"
@@ -209,6 +210,13 @@ export async function POST(req: NextRequest) {
     const authorId = acting.acting.actingUserId
 
     const resolvedTitle = body.title ?? body.wantedItem!
+
+    // Medicines are not allowed (1 Dec 2026). The app checks first; this is the
+    // check that can't be walked around.
+    const medicine = medicineWord(resolvedTitle, body.description)
+    if (medicine) {
+      return NextResponse.json({ error: MEDICINE_BLOCKED_MESSAGE, code: "MEDICINE_NOT_ALLOWED", word: medicine }, { status: 422 })
+    }
 
     // ── Valuation ───────────────────────────────────────────────────────────
     // The value is not simply whatever the client sent. The server recomputes
