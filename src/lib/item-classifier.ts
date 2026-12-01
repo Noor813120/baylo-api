@@ -93,6 +93,22 @@ async function pixels(image: Buffer): Promise<Float32Array> {
   return out
 }
 
+type Loaded = NonNullable<Awaited<ReturnType<typeof load>>>
+
+/** The photo's unit-length CLIP embedding. */
+async function embed(m: Loaded, image: Buffer): Promise<number[]> {
+  const out = await m.s.run({ [m.s.inputNames[0]]: new m.ort.Tensor("float32", await pixels(image), [1, 3, 224, 224]) })
+  const raw = Array.from(out[m.s.outputNames[0]].data as Float32Array)
+  const norm = Math.hypot(...raw) || 1
+  return raw.map((x) => x / norm)
+}
+
+/** For scripts/retrain-category.ts: the embedding alone; null without the model. */
+export async function embedPhoto(image: Buffer): Promise<number[] | null> {
+  const m = await load()
+  return m ? embed(m, image) : null
+}
+
 const dot = (a: readonly number[], b: readonly number[]) => a.reduce((s, x, i) => s + x * b[i], 0)
 function softmax(z: number[]): number[] {
   const m = Math.max(...z)
@@ -117,10 +133,7 @@ export interface Classification {
 export async function classifyPhoto(image: Buffer): Promise<Classification | null> {
   const m = await load()
   if (!m) return null
-  const out = await m.s.run({ [m.s.inputNames[0]]: new m.ort.Tensor("float32", await pixels(image), [1, 3, 224, 224]) })
-  const raw = Array.from(out[m.s.outputNames[0]].data as Float32Array)
-  const norm = Math.hypot(...raw) || 1
-  const e = raw.map((x) => x / norm)
+  const e = await embed(m, image)
 
   const pLr = softmax(m.w.lr_coef.map((row, k) => dot(row, e) + m.w.lr_intercept[k]))
   const pZs = softmax(m.w.zs_text.map((t) => 100 * dot(t, e)))
