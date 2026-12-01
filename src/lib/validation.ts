@@ -277,6 +277,11 @@ const imageHashesField = z
  * Omitted and `[]` are the same thing here, unlike `hubIds`: there is no
  * association to leave alone, and Postgres cannot store a null array anyway.
  */
+/** What comes with the item (Item.included). Cleaned again by cleanIncluded(). */
+const itemIncludedField = {
+  included: z.array(z.string().trim().max(32)).max(8, "List at most 8 things that come with it").optional(),
+}
+
 const itemLookingForField = {
   lookingForCategories: z
     .array(categorySchema)
@@ -363,6 +368,7 @@ export const createItemSchema = refinePerishable(
     ...itemPickupFields,
     ...itemHubField,
     ...itemLookingForField,
+    ...itemIncludedField,
     ...itemPerishableFields,
   }),
 ).refine((v) => !!(v.title ?? v.wantedItem), {
@@ -395,6 +401,7 @@ export const updateItemSchema = z.object({
   ...itemPickupFields,
   ...itemHubField,
   ...itemLookingForField,
+  ...itemIncludedField,
 })
 
 // ── Offers, trades, messages ─────────────────────────────────────────────────

@@ -51,6 +51,7 @@ export const V1_ITEM_SELECT = {
   suggestedLeaves: true,
   valuationSource: true,
   similarPhotoPct: true,
+  included: true,
   status: true,
   // The two owner-only facts about a listing nobody else can see. On every
   // public read path they are null/false by construction (the WHERE clause
@@ -273,6 +274,8 @@ export interface V1Item {
    * "X% similar to another listing". Null otherwise.
    */
   similarPhotoPct: number | null
+  /** What comes with the item ("Charger", "Box"). Empty when none was listed. */
+  included: string[]
   status: string
   /**
    * TRUE when a moderator has taken the listing down. Only ever true on the
@@ -355,6 +358,7 @@ export interface V1ItemRow {
   valuationSource: string | null
   /** Optional: rows from a select that predates 29 Nov 2026 still shape. */
   similarPhotoPct?: number | null
+  included?: string[]
   status: string
   /** Optional: rows from a select that predates 18 Sep 2026 still shape. */
   moderationHiddenAt?: Date | null
@@ -420,6 +424,7 @@ export function v1Item(
     suggestedLeaves: row.suggestedLeaves,
     valuationSource: row.valuationSource,
     similarPhotoPct: row.similarPhotoPct ?? null,
+    included: row.included ?? [],
     status: row.status,
     hiddenByModerator: row.moderationHiddenAt != null,
     valueRejectionReason: row.valueRejectionReason ?? null,

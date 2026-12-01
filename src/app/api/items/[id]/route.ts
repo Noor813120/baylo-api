@@ -1,3 +1,4 @@
+import { cleanIncluded } from "@/lib/included"
 import { NextRequest, NextResponse, after } from "next/server"
 import { resolveSession } from "@/lib/api-auth"
 import { resolveListingOwners } from "@/lib/listing-owner"
@@ -317,6 +318,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         // are always written together and cannot describe different valuations.
         ...valuationData,
         ...(body.wantedItems !== undefined && { wantedItems: body.wantedItems }),
+        // Restated in full, like hubIds: `[]` clears it.
+        ...(body.included !== undefined && { included: cleanIncluded(body.included) }),
         ...(pickupTouched
           ? hasPickup
             ? {

@@ -428,6 +428,12 @@ model Item {
   /// 95+ the photo is refused at posting, so a stored value is 80..94.
   similarPhotoPct Int?
 
+  /// What comes with the item ("Charger", "Box"), picked when posting
+  /// (1 Dec 2026, owner-approved). Shown on the listing and turned into tick
+  /// boxes on the swap-code screen. Empty for older listings and for owners who
+  /// skip the step; cleaned by cleanIncluded() in @/lib/included.
+  included String[] @default([])
+
   // TRUE when the owner typed their own value rather than taking the
   // suggestion. Stored, not derived from valueLeaves != suggestedLeaves: an
   // owner can type the suggested number back in, and a category re-valuation
