@@ -16,7 +16,8 @@
     "lint": "eslint",
     "seed": "tsx prisma/seed.ts",
     "models": "node scripts/fetch-models.mjs",
-    "train:medicine": "node scripts/train-medicine.mjs"
+    "train:medicine": "node scripts/train-medicine.mjs",
+    "retrain:category": "tsx --tsconfig tsconfig.json --env-file=.env scripts/retrain-category.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.104.2",
