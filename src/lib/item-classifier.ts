@@ -53,7 +53,11 @@ type Session = import("onnxruntime-web").InferenceSession
 const MEDICINE = path.join(process.cwd(), "models", "medicine-model.json")
 interface MedicineWeights { med_text: number[][]; neg_text: number[][]; threshold: number }
 
-let loaded: Promise<{ ort: Ort; s: Session; w: Weights; med: MedicineWeights | null } | null> | null = null
+/** The condition suggestion (2 Dec 2026), written by scripts/train-condition.ts. Optional: absent means no condition guess. */
+const CONDITION = path.join(process.cwd(), "models", "condition-model.json")
+interface ConditionWeights { conds: string[]; photo_weight: number; zs_text: number[][]; lr_coef: number[][] | null; lr_intercept: number[] | null }
+
+let loaded: Promise<{ ort: Ort; s: Session; w: Weights; med: MedicineWeights | null; cond: ConditionWeights | null } | null> | null = null
 
 function load() {
   if (!loaded) {
@@ -67,7 +71,8 @@ function load() {
       const s = await ort.InferenceSession.create(MODEL, { executionProviders: ["wasm"] })
       const w = JSON.parse(readFileSync(WEIGHTS, "utf8")) as Weights
       const med = existsSync(MEDICINE) ? (JSON.parse(readFileSync(MEDICINE, "utf8")) as MedicineWeights) : null
-      return { ort, s, w, med }
+      const cond = existsSync(CONDITION) ? (JSON.parse(readFileSync(CONDITION, "utf8")) as ConditionWeights) : null
+      return { ort, s, w, med, cond }
     })().catch((err) => {
       console.error("[classifier] could not load:", err)
       loaded = null
@@ -127,6 +132,8 @@ export interface Classification {
   name: string
   /** 0..1 that the photo is medicine, and whether that blocks it. Null without the medicine model. */
   medicine: { score: number; blocked: boolean } | null
+  /** The suggested condition (NEW … POOR) and 0..1 confidence. Null without the condition model. */
+  condition: { value: string; confidence: number } | null
 }
 
 /** The photo's category and a starting name; null when the model is unavailable. */
@@ -167,5 +174,17 @@ export async function classifyPhoto(image: Buffer): Promise<Classification | nul
     const score = z.slice(0, m.med.med_text.length).reduce((a, b) => a + b, 0)
     medicine = { score: Math.round(score * 100) / 100, blocked: score >= m.med.threshold }
   }
-  return { category, confidence, top3, name: n.charAt(0).toUpperCase() + n.slice(1), medicine }
+  let condition: Classification["condition"] = null
+  if (m.cond) {
+    // Same mix as the category: a classifier trained on listings and the
+    // owners' chosen condition, and zero-shot descriptions of each condition.
+    const c = m.cond
+    const pZs = softmax(c.zs_text.map((t) => 100 * dot(t, e)))
+    const pC = c.lr_coef && c.lr_intercept && c.photo_weight > 0
+      ? softmax(c.lr_coef.map((row, k) => dot(row, e) + c.lr_intercept![k])).map((x, k) => c.photo_weight * x + (1 - c.photo_weight) * pZs[k])
+      : pZs
+    const k = pC.indexOf(Math.max(...pC))
+    condition = { value: c.conds[k], confidence: Math.round(pC[k] * 100) / 100 }
+  }
+  return { category, confidence, top3, name: n.charAt(0).toUpperCase() + n.slice(1), medicine, condition }
 }

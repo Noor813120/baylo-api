@@ -6,6 +6,7 @@ import { resolveSession } from "@/lib/api-auth"
 import { ORG_CONTEXT_HEADER, orgPostingRefusal, ownedShopPostingRefusal, resolveActingIdentity } from "@/lib/organizations"
 import { decidePerishableValue } from "@/lib/perishable"
 import { notifyCategoryMatchesAsync } from "@/lib/category-match"
+import { describeListing } from "@/lib/auto-description"
 import prisma from "@/lib/prisma"
 import { awardTaskAsync } from "@/lib/tasks"
 import { settleQuestsAsync } from "@/lib/quests"
@@ -308,7 +309,19 @@ export async function POST(req: NextRequest) {
     const item = await prisma.item.create({
       data: {
         title: resolvedTitle,
-        description: body.description || resolvedTitle,
+        // A blank or few-word description on a standard listing is written
+        // out from what the listing knows (2 Dec 2026, @/lib/auto-description).
+        description: perishable
+          ? body.description || resolvedTitle
+          : describeListing({
+              title: resolvedTitle,
+              description: body.description,
+              category: body.category,
+              condition: body.condition,
+              valueLeaves: valueData.valueLeaves,
+              included: cleanIncluded(body.included),
+              wantedItems: body.wantedItems,
+            }),
         category: body.category,
         condition: body.condition,
         ...valueData,

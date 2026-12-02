@@ -29,57 +29,7 @@ const MODEL_JSON = resolve(__dirname, "../models/category-model.json")
 const CACHE = resolve(__dirname, "../ml-data/embeddings.json")
 const FORCE = process.argv.includes("--force")
 
-type Row = { item: string; cat: number; e: number[] }
-
-function softmax(z: number[]): number[] {
-  const m = Math.max(...z)
-  const ex = z.map((x) => Math.exp(x - m))
-  const t = ex.reduce((a, b) => a + b, 0)
-  return ex.map((x) => x / t)
-}
-const dot = (a: readonly number[], b: readonly number[]) => a.reduce((s, x, i) => s + x * b[i], 0)
-
-/** Multinomial logistic regression, balanced class weights, L2, full-batch gradient descent with momentum. */
-function fit(rows: Row[], K: number, D: number) {
-  const W = Array.from({ length: K }, () => new Array(D).fill(0))
-  const b = new Array(K).fill(0)
-  const vW = Array.from({ length: K }, () => new Array(D).fill(0))
-  const vb = new Array(K).fill(0)
-  const counts = new Array(K).fill(0)
-  rows.forEach((r) => counts[r.cat]++)
-  const present = counts.filter((c) => c > 0).length
-  const weight = counts.map((c) => (c > 0 ? rows.length / (present * c) : 0))
-  const SCALE = 10 // embeddings are unit length; scaled so the steps are sensible
-  const LR = 0.5, MOM = 0.9, L2 = 1e-3, EPOCHS = 400
-  for (let ep = 0; ep < EPOCHS; ep++) {
-    const gW = Array.from({ length: K }, () => new Array(D).fill(0))
-    const gb = new Array(K).fill(0)
-    for (const r of rows) {
-      const x = r.e.map((v) => v * SCALE)
-      const p = softmax(W.map((w, k) => dot(w, x) + b[k]))
-      const sw = weight[r.cat]
-      for (let k = 0; k < K; k++) {
-        const g = sw * (p[k] - (k === r.cat ? 1 : 0))
-        if (g === 0) continue
-        gb[k] += g
-        const gk = gW[k]
-        for (let d = 0; d < D; d++) gk[d] += g * x[d]
-      }
-    }
-    for (let k = 0; k < K; k++) {
-      for (let d = 0; d < D; d++) {
-        vW[k][d] = MOM * vW[k][d] - LR * (gW[k][d] / rows.length + L2 * W[k][d])
-        W[k][d] += vW[k][d]
-      }
-      vb[k] = MOM * vb[k] - LR * (gb[k] / rows.length)
-      b[k] += vb[k]
-    }
-  }
-  // A category with no photos keeps a low intercept: the zero-shot half still covers it.
-  for (let k = 0; k < K; k++) if (counts[k] === 0) b[k] = -5
-  // Fold the scale into the weights so the server can use raw unit embeddings.
-  return { coef: W.map((w) => w.map((v) => v * SCALE)), intercept: b }
-}
+import { dot, fit, softmax, type Row } from "./lib/logreg"
 
 async function main() {
   const current = JSON.parse(readFileSync(MODEL_JSON, "utf8"))

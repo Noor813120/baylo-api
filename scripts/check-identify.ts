@@ -20,7 +20,8 @@ async function main() {
     const perishable = r.category === "FOOD" && r.confidence >= 0.5
     const top = r.top3.map((t) => `${t.category} ${Math.round(t.confidence * 100)}%`).join(", ")
     const med = r.medicine ? ` · medicine ${Math.round(r.medicine.score * 100)}%${r.medicine.blocked ? " BLOCKED" : ""}` : ""
-    console.log(`${f}\n  ${r.name} · ${r.category} ${Math.round(r.confidence * 100)}% · perishable: ${perishable ? "yes" : "no"}${med}\n  top 3: ${top}`)
+    const cond = r.condition ? ` · condition ${r.condition.value} ${Math.round(r.condition.confidence * 100)}%` : ""
+    console.log(`${f}\n  ${r.name} · ${r.category} ${Math.round(r.confidence * 100)}% · perishable: ${perishable ? "yes" : "no"}${cond}${med}\n  top 3: ${top}`)
   }
 }
 main()

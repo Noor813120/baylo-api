@@ -17,15 +17,17 @@ export const dynamic = "force-dynamic"
  * The category is decided by the SYSTEM from the photo (@/lib/item-classifier:
  * CLIP image embeddings, a classifier trained on Baylo's own listing photos,
  * and zero-shot prompts), run on this server. No paid API and no third party
- * sees the photo. It replaces the paid vision call, which also suggested a
- * condition, tags and a brand; those are now the person's to fill in.
+ * sees the photo. It replaces the paid vision call, which also suggested
+ * tags and a brand; those are now the person's to fill in. The condition is
+ * suggested by the same model (2 Dec 2026, models/condition-model.json).
  *
  * The response keeps the shape older app builds read:
  *   name        a generic item name to start the title from ("Electric fan").
  *               Never empty on success: an empty name is the app's "could not
  *               identify" signal.
  *   category    the first guess
- *   condition   "GOOD", a neutral default the person changes
+ *   condition   the model's guess (NEW … POOR), or "GOOD" for food or when
+ *               the condition model is missing; a pre-fill the person changes
  *   perishable  true for FOOD, as a suggestion
  * and adds, for the new app:
  *   categoryConfidence  0..100 for the first guess
@@ -69,7 +71,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       name: result.name,
       category: result.category,
-      condition: "GOOD",
+      // The photo model's condition guess (2 Dec 2026) pre-fills the field;
+      // the person changes it. Food has an amount instead, and without the
+      // condition model the neutral GOOD stays.
+      condition: result.category !== "FOOD" && result.condition ? result.condition.value : "GOOD",
+      conditionConfidence: result.category !== "FOOD" && result.condition ? Math.round(result.condition.confidence * 100) : null,
       tags: [],
       brand: null,
       brandEvidence: null,
