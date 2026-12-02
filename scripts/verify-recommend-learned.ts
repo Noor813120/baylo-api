@@ -33,8 +33,12 @@ const s3 = empty(); s3.comments.set("ART", 5); s3.totalEvents = 5
 const r3 = scoreLearned([c("art", 20, "ART")], s3, noEng, now)
 check("category interest names CATEGORY", r3[0].reason.code === "CATEGORY", r3[0].reason)
 const eng = new Map<string, Engagement>([["hot", { offers: 3, likes: 2, comments: 1 }]])
-const r4 = scoreLearned([c("hot", 20), c("cold", 20)], empty(), eng, now)
-check("engagement names POPULAR and ranks first", r4[0].id === "hot" && r4[0].reason.code === "POPULAR", r4)
+// The 2 Dec retune set popularity to 0 (it added nothing on the replay), so
+// the POPULAR reason is checked with a popularity weight passed in.
+const r4 = scoreLearned([c("hot", 20), c("cold", 20)], empty(), eng, now, { ...LEARNED_WEIGHTS, popularity: 0.2 })
+check("engagement names POPULAR and ranks first (when popularity has weight)", r4[0].id === "hot" && r4[0].reason.code === "POPULAR", r4)
+const r4b = scoreLearned([c("hot", 2), c("cold", 1)], empty(), eng, now)
+check("live weights: popularity alone does not lift an older listing", r4b[0].id === "cold", r4b.map((x) => x.id))
 const r5 = scoreLearned([c("plain", 2)], empty(), noEng, now)
 check("recency alone names NEW", r5[0].reason.code === "NEW", r5[0].reason)
 

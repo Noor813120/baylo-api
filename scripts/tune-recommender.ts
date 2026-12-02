@@ -69,9 +69,10 @@ async function main() {
     console.log(`[tune] ${name}: tuning set MRR ${a.mrr.toFixed(3)} top1 ${f(a.top1)} | held out MRR ${b.mrr.toFixed(3)} top1 ${f(b.top1)} top5 ${f(b.top5)} top10 ${f(b.top10)}`)
   }
   const [tuned, current, newest] = rows.map((r) => r[2])
-  const beatsNewest = tuned.mrr > newest.mrr + 1e-9
-  const ties = Math.abs(tuned.mrr - newest.mrr) <= 1e-9
-  const verdict = beatsNewest ? "beats newest-first on the held-out moments" : ties ? "ties newest-first on the held-out moments" : "does NOT beat newest-first on the held-out moments"
+  // Within 0.01 MRR on a handful of held-out moments is a tie, not a win.
+  const ties = Math.abs(tuned.mrr - newest.mrr) < 0.01
+  const beatsNewest = !ties && tuned.mrr > newest.mrr
+  const verdict = beatsNewest ? "beats newest-first on the held-out moments" : ties ? "is level with newest-first on the held-out moments (within 0.01)" : "does NOT beat newest-first on the held-out moments"
   console.log(`[tune] verdict: the tuned mix ${verdict}`)
   console.log(`[tune] weights: knownOwner ${best.w.knownOwner}, popularity ${best.w.popularity}, each interest ${best.w.affinityLike}, recency 1`)
 
