@@ -22,6 +22,7 @@
     "retrain:category": "tsx --tsconfig tsconfig.json --env-file=.env scripts/retrain-category.ts",
     "tune:recommender": "tsx --tsconfig tsconfig.json --env-file=.env scripts/tune-recommender.ts",
     "report:recommender": "tsx --tsconfig tsconfig.json --env-file=.env scripts/recommender-pack.ts",
+    "export:colab": "tsx --tsconfig tsconfig.json --env-file=.env scripts/export-colab.ts",
     "report:pricer": "tsx --tsconfig tsconfig.json --env-file=.env scripts/pricer-report.ts"
   },
   "dependencies": {
