@@ -18,11 +18,14 @@ export const dynamic = "force-dynamic"
  * CLIP image embeddings, a classifier trained on Baylo's own listing photos,
  * and zero-shot prompts), run on this server. No paid API and no third party
  * sees the photo. It replaces the paid vision call, which also suggested
- * tags and a brand; those are now the person's to fill in. The condition is
+ * tags and a brand; tags are now the person's to fill in, and the brand
+ * comes back from the same model since 2 Dec 2026 (models/detail-model.json). The condition is
  * suggested by the same model (2 Dec 2026, models/condition-model.json).
  *
  * The response keeps the shape older app builds read:
- *   name        a generic item name to start the title from ("Electric fan").
+ *   name        an item name to start the title from ("Electric fan",
+ *               "Insulated tumbler with handle", and with a recognised brand
+ *               "Stanley Quencher tumbler").
  *               Never empty on success: an empty name is the app's "could not
  *               identify" signal.
  *   category    the first guess
@@ -77,8 +80,12 @@ export async function POST(req: NextRequest) {
       condition: result.category !== "FOOD" && result.condition ? result.condition.value : "GOOD",
       conditionConfidence: result.category !== "FOOD" && result.condition ? Math.round(result.condition.confidence * 100) : null,
       tags: [],
-      brand: null,
-      brandEvidence: null,
+      // 2 Dec 2026: the photo model names a brand when it matches one clearly
+      // (@/lib/item-classifier, models/detail-report.md). The name already
+      // carries it ("Stanley Quencher tumbler"); the app offers to put it back
+      // if the person retypes the title without it.
+      brand: result.brand,
+      brandEvidence: result.brand ? "photo" : null,
       // Only a confident FOOD answer pre-ticks "perishable" (1 Dec 2026); a
       // shaky one leaves it for the person to tick.
       perishable: result.category === "FOOD" && result.confidence >= PERISHABLE_MIN_CONFIDENCE,

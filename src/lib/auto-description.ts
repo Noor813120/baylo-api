@@ -45,7 +45,12 @@ const sentence = (s: string) => {
 
 /** The description to save for a standard listing. */
 export function describeListing(input: DescriptionInput): string {
-  const own = input.description?.trim() ?? ""
+  // App builds before 2 Dec 2026 send the TITLE as the description when the
+  // box is left empty. That is a blank box, not the owner's words: without
+  // this a title of 20 characters or more was saved as the whole description,
+  // and a shorter one came out as "Water bottle. Water bottle."
+  const typed = input.description?.trim() ?? ""
+  const own = typed.toLowerCase() === input.title.trim().toLowerCase() ? "" : typed
   if (own.length >= SHORT_DESCRIPTION) return own
 
   const lines: string[] = []
