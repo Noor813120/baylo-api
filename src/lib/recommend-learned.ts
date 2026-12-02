@@ -105,8 +105,9 @@ export function scoreLearned(
   s: LearnedSignals,
   engagement: ReadonlyMap<string, Engagement>,
   now: Date,
+  weights: Readonly<Record<keyof typeof LEARNED_WEIGHTS, number>> = LEARNED_WEIGHTS,
 ): Scored[] {
-  const W = LEARNED_WEIGHTS
+  const W = weights
   const raws = new Map(candidates.map((c) => [c.id, rawPopularity(engagement.get(c.id) ?? { offers: 0, likes: 0, comments: 0 })]))
   const maxLog = Math.log1p(Math.max(0, ...raws.values()))
   const tot = Math.max(1, s.totalEvents)
