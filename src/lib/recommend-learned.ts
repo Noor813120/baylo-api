@@ -26,6 +26,26 @@
  * did not help. Small data (69 moments without test sessions): re-run the
  * export and retrain as activity grows. The feed is newest-first, so people
  * saw new listings most; part of the recency weight is that exposure.
+ *
+ * ── RETUNED (2 Dec 2026) ────────────────────────────────────────────────────
+ *
+ * The panel data pack (npm run report:recommender) replayed 64 moments and
+ * found plain newest-first ranking the pick HIGHER than the weights above
+ * (mean reciprocal rank 0.496 vs 0.402): "owner you know" at 0.532 lifted
+ * week-old listings over today's. npm run tune:recommender kept recency at 1
+ * and searched 504 mixes of the other signals on the earlier 48 moments, then
+ * checked the winner on the later 16 it never saw:
+ *
+ *                          held-out MRR   top 1   top 5   top 10
+ *   retuned (this file)       0.492       37.5%   62.5%   68.8%
+ *   previous weights          0.425       31.3%   56.3%   68.8%
+ *   newest first              0.491       37.5%   62.5%   68.8%
+ *
+ * So: clearly better than the previous weights, and level with newest-first
+ * on new moments (better on the tuning moments, 0.533 vs 0.497), while still
+ * personal: among listings of a similar age, one from an owner you have dealt
+ * with comes first, then your categories. Popularity added nothing and is 0.
+ * Report: models/recommender-tuning.md.
  */
 
 import type { PrismaClient, Prisma } from "@/generated/prisma/client"
@@ -33,17 +53,22 @@ import { loadCandidates, loadEngagement, rawPopularity, recencyOf, type Candidat
 
 type Db = PrismaClient | Prisma.TransactionClient
 
-/** Fitted weights (non-negative logistic, 29 Nov 2026). Zero weights are kept, to show they were tested. */
+/**
+ * Retuned weights (2 Dec 2026, npm run tune:recommender; see the header).
+ * Previous fit (29 Nov): trade 0, offer 0, like 0.022, comment 0.058, own
+ * 0.034, popularity 0.207, recency 1.071, bracket 0, known owner 0.532.
+ * Zero weights are kept, to show they were tested.
+ */
 export const LEARNED_WEIGHTS = {
-  affinityTrade: 0,
-  affinityOffer: 0,
-  affinityLike: 0.022,
-  affinityComment: 0.058,
-  affinityOwn: 0.034,
-  popularity: 0.207,
-  recency: 1.071,
+  affinityTrade: 0.002,
+  affinityOffer: 0.002,
+  affinityLike: 0.002,
+  affinityComment: 0.002,
+  affinityOwn: 0.002,
+  popularity: 0,
+  recency: 1,
   bracketReach: 0,
-  knownOwner: 0.532,
+  knownOwner: 0.1,
 } as const
 
 export function learnedEnabled(): boolean {
