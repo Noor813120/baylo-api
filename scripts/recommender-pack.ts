@@ -114,6 +114,10 @@ async function main() {
   const tally = (cats: string[]) => { const m = new Map<string, number>(); for (const c of cats) m.set(c, (m.get(c) ?? 0) + 1); return m }
   const replay: string[] = [line(["person", "when", "listing", "title", "category", "kind", "candidates", "rank_learned", "rank_old_formula", "rank_newest_first", "hit_learned", "hit_old_formula", "hit_newest_first", "later_30pct"])]
   const hits = { learned: [0, 0], old: [0, 0], newest: [0, 0], random: [0, 0], n: [0, 0] }
+  // Every moment's ranks, for the breakdown (2 Dec 2026): top 10 alone hides
+  // how high the pick sat, and lumps first-time visitors (who can only get
+  // "newest" and "popular") with people who have a history to learn from.
+  const ranks: { l: number; o: number; nw: number; n: number; history: number; known: boolean }[] = []
   used.forEach(({ e }, idx) => {
     const t = e.at
     const before = known.filter((x) => x.user === e.user && x.at < t)
@@ -153,6 +157,7 @@ async function main() {
     const rL = rank(scoreLearned(cands, ls, eng, t))
     const rO = rank(scoreCandidates(cands, categoryAffinity(sig), eng, t))
     const rN = rank([...cands].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1)))
+    ranks.push({ l: rL, o: rO, nw: rN, n: cands.length, history: before.length, known: ls.knownOwners.has(byId.get(e.item)!.owner) })
     const later = idx >= cut ? 1 : 0
     for (const s of later ? [0, 1] : [0]) {
       hits.n[s]++
@@ -187,6 +192,28 @@ async function main() {
     ...items.map((i) => line([i.id, i.title, P(i.userId), i.category, i.valueLeaves === null ? "" : bracketOf(i.valueLeaves), i.createdAt.toISOString(), i.status, i.isPerishable ? "yes" : "no"]))]
 
   const kinds = tally(known.map((e) => e.kind))
+  type R = (typeof ranks)[number]
+  const groups: [string, R[]][] = [
+    ["Everyone", ranks],
+    ["People with history (3+ earlier actions)", ranks.filter((r) => r.history >= 3)],
+    ["New people (under 3 earlier actions)", ranks.filter((r) => r.history < 3)],
+    ["Picks from an owner they had dealt with", ranks.filter((r) => r.known)],
+  ]
+  const at = (rs: R[], f: (r: R) => number, k: number) => pct(rs.filter((r) => f(r) <= k).length, rs.length)
+  const mrr = (rs: R[], f: (r: R) => number) => (rs.length ? (rs.reduce((a, r) => a + 1 / f(r), 0) / rs.length).toFixed(3) : "n/a")
+  const median = (rs: R[], f: (r: R) => number) => { const v = rs.map(f).sort((a, b) => a - b); return v.length ? String(v[Math.floor((v.length - 1) / 2)]) : "n/a" }
+  const methods: [string, (r: R) => number][] = [["Learned", (r) => r.l], ["Old formula", (r) => r.o], ["Newest first", (r) => r.nw]]
+  const breakdown = groups.flatMap(([g, rs]) => [
+    `### ${g} (${rs.length} moments)`,
+    "",
+    "| Method | Top 1 | Top 3 | Top 5 | Top 10 | Mean reciprocal rank | Median rank |",
+    "|---|---:|---:|---:|---:|---:|---:|",
+    ...methods.map(([m, f]) => `| ${m} | ${at(rs, f, 1)} | ${at(rs, f, 3)} | ${at(rs, f, 5)} | ${at(rs, f, 10)} | ${mrr(rs, f)} | ${median(rs, f)} |`),
+    "",
+  ])
+  for (const [g, rs] of groups) {
+    console.log(`[recommender] ${g} (${rs.length}): ` + methods.map(([m, f]) => `${m} top1 ${at(rs, f, 1)} top5 ${at(rs, f, 5)} top10 ${at(rs, f, 10)} MRR ${mrr(rs, f)}`).join(" | "))
+  }
   const row = (name: string, k: keyof typeof hits, d = 0) => `| ${name} | ${k === "random" ? pct(hits.random[d], hits.n[d]) : pct((hits[k] as number[])[d], hits.n[d])} | ${k === "random" ? pct(hits.random[1], hits.n[1]) : pct((hits[k] as number[])[1], hits.n[1])} |`
   const readme = [
     "# Baylo recommender: data pack for the panel",
@@ -221,6 +248,11 @@ async function main() {
     row("Newest first (plain feed)", "newest"),
     row(`Random ${TOP}`, "random"),
     "",
+    "## Breakdown",
+    "",
+    "Top 10 alone hides how HIGH the pick sat. Mean reciprocal rank scores 1 when the pick was first, 0.5 when second, 0.1 when tenth. New people have no history, so for them any recommender can only use how new and how popular a listing is.",
+    "",
+    ...breakdown,
     "## How to check it yourself",
     "",
     "1. Open **replay.csv**. Each row is one moment: who, when, which listing they picked, how many listings were on Baylo then, and the rank the recommender gave it. Filter `hit_learned = 1` to see the hits, `0` for the misses.",
