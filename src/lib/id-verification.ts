@@ -122,6 +122,22 @@ export const ID_TYPE_LABEL: Record<IdTypeWire, string> = {
   voters_id: "Voter's ID",
 }
 
+/**
+ * An example number in each document's printed shape, for the hint under the
+ * number box (3 Dec 2026). Several have letters, so the old "1234-5678-9012"
+ * read as numbers-only. Postal and voter's IDs have no single shape across the
+ * cards still in circulation, so they get a plain instruction instead.
+ */
+export const ID_TYPE_EXAMPLE: Record<IdTypeWire, string> = {
+  national_id: "e.g. 1234-5678-9012-3456",
+  drivers_licence: "e.g. N01-23-456789",
+  passport: "e.g. P1234567A",
+  umid: "e.g. 0111-2345678-9",
+  philhealth: "e.g. 12-345678901-2",
+  postal_id: "Letters and numbers, as printed",
+  voters_id: "Letters and numbers, as printed",
+}
+
 // ── Rejection reasons ────────────────────────────────────────────────────────
 
 /**

@@ -47,6 +47,8 @@ interface Props {
   accountName: string
   /** The closed rejection list, read server-side from @/lib/id-verification. */
   reasons: { value: string; label: string }[]
+  /** The submitted ID type's example number, for the placeholder. */
+  numberExample?: string
 }
 
 const btn: React.CSSProperties = {
@@ -73,7 +75,7 @@ const input: React.CSSProperties = {
   fontFamily: "inherit",
 }
 
-export default function IdDecisionActions({ submissionId, accountName, reasons }: Props) {
+export default function IdDecisionActions({ submissionId, accountName, reasons, numberExample }: Props) {
   const router = useRouter()
   const [idNumber, setIdNumber] = useState("")
   const [reason, setReason] = useState("")
@@ -132,7 +134,7 @@ export default function IdDecisionActions({ submissionId, accountName, reasons }
         <input
           value={idNumber}
           onChange={(e) => setIdNumber(e.target.value)}
-          placeholder="e.g. 1234-5678-9012"
+          placeholder={numberExample ?? "Letters and numbers, as printed"}
           autoComplete="off"
           spellCheck={false}
           style={input}

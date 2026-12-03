@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import prisma from "@/lib/prisma"
 import { activeSuspension, suspensionState } from "@/lib/moderation"
 import {
+  ID_TYPE_EXAMPLE,
   ID_TYPE_LABEL,
   MAX_ID_SUBMISSIONS,
   REJECTION_LABEL,
@@ -301,6 +302,7 @@ export default async function IdVerificationDetailPage({ params }: Props) {
             <IdDecisionActions
               submissionId={row.id}
               accountName={row.user.name}
+              numberExample={ID_TYPE_EXAMPLE[toWireIdType(row.idType)]}
               // Read here, where importing the library is free, and handed
               // across the boundary as data. See the note in the component.
               reasons={REJECTION_REASONS.map((r) => ({ value: r, label: REJECTION_LABEL[r] }))}
