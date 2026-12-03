@@ -1,6 +1,6 @@
 # Condition suggestion: report
 
-Generated 2026-12-03 05:44 UTC by `npm run train:condition`.
+Generated 2026-12-03 05:46 UTC by `npm run train:condition`.
 
 **How it works:** the photo model compares each photo with descriptions of each condition (New, Like new, Good, Fair, Poor) and with what it learned from Baylo listings and the condition their owners chose. Since 3 Dec 2026 it can also read four close-ups of each photo, where wear is easier to see, and it averages over all of a listing's photos. When it is not confident enough, the Condition field starts at Good and the app asks the person to check it instead of presenting a guess.
 
@@ -15,7 +15,7 @@ Generated 2026-12-03 05:44 UTC by `npm run train:condition`.
 
 ## When the guess is pre-filled
 
-The guess is pre-filled when the model is at least **30%** sure: that is **99.5%** of listings, and those guesses are right **78.8%** of the time. The rest start at Good, and the app asks the person to check.
+The guess is pre-filled when the model is at least **65%** sure: that is **33.7%** of listings, and those guesses are right **85.1%** of the time. The rest start at Good, and the app asks the person to check.
 
 | Line | Listings pre-filled | Right |
 |---:|---:|---:|
