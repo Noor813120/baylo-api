@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { resolveSession } from "@/lib/api-auth"
 import { fetchAllowedImage, isAllowedImageUrl } from "@/lib/safe-image-url"
 import { enforceRateLimit } from "@/lib/rate-limit-config"
-import { imageUrlSchema, parseBody } from "@/lib/validation"
+import { identifySchema, parseBody } from "@/lib/validation"
 import { classifyPhoto } from "@/lib/item-classifier"
 
 const PERISHABLE_MIN_CONFIDENCE = 0.5
@@ -29,8 +29,9 @@ export const dynamic = "force-dynamic"
  *               Never empty on success: an empty name is the app's "could not
  *               identify" signal.
  *   category    the first guess
- *   condition   the model's guess (NEW … POOR), or "GOOD" for food or when
- *               the condition model is missing; a pre-fill the person changes
+ *   condition   the model's guess (NEW … POOR), or "GOOD" for food, when
+ *               the condition model is missing, or when the guess is unsure
+ *               (conditionSure false); a pre-fill the person changes
  *   perishable  true for FOOD, as a suggestion
  * and adds, for the new app:
  *   categoryConfidence  0..100 for the first guess
@@ -50,9 +51,13 @@ export async function POST(req: NextRequest) {
   const limited = enforceRateLimit("aiIdentify", session.user.id)
   if (limited) return limited
 
-  const parsed = await parseBody(req, imageUrlSchema)
+  // `moreImageUrls` (3 Dec 2026): optional, the listing's other photos.
+  const parsed = await parseBody(req, identifySchema)
   if (!parsed.ok) return parsed.response
   const { imageUrl } = parsed.data
+  // The listing's other photos (3 Dec 2026), for the condition guess only.
+  // Same allowlist; one that fails it is dropped rather than failing the call.
+  const moreImageUrls = (parsed.data.moreImageUrls ?? []).filter((u) => u !== imageUrl && isAllowedImageUrl(u).ok)
 
   // The allowlist runs BEFORE the fetch: a blocked URL is a bad request, and
   // without it this endpoint would fetch any host it is given.
@@ -60,7 +65,8 @@ export async function POST(req: NextRequest) {
   if (!allowed.ok) return NextResponse.json({ error: allowed.reason }, { status: 400 })
 
   try {
-    const result = await classifyPhoto(await fetchAllowedImage(imageUrl))
+    const more = (await Promise.all(moreImageUrls.map((u) => fetchAllowedImage(u).catch(() => null)))).filter((b): b is Buffer => b !== null)
+    const result = await classifyPhoto(await fetchAllowedImage(imageUrl), more)
     if (!result) throw new Error("model unavailable")
     // Medicines are not allowed (1 Dec 2026): the photo step stops here, and
     // the attempt counts toward the three that file a report.
@@ -75,10 +81,13 @@ export async function POST(req: NextRequest) {
       name: result.name,
       category: result.category,
       // The photo model's condition guess (2 Dec 2026) pre-fills the field;
-      // the person changes it. Food has an amount instead, and without the
-      // condition model the neutral GOOD stays.
-      condition: result.category !== "FOOD" && result.condition ? result.condition.value : "GOOD",
+      // the person changes it. Since 3 Dec it is averaged over every photo
+      // sent and only used when it clears the model's confidence line: under
+      // it the field starts at the neutral GOOD and `conditionSure` is false,
+      // which the app shows as "check this". Food has an amount instead.
+      condition: result.category !== "FOOD" && result.condition?.sure ? result.condition.value : "GOOD",
       conditionConfidence: result.category !== "FOOD" && result.condition ? Math.round(result.condition.confidence * 100) : null,
+      conditionSure: result.category !== "FOOD" && result.condition ? result.condition.sure : false,
       tags: [],
       // 2 Dec 2026: the photo model names a brand when it matches one clearly
       // (@/lib/item-classifier, models/detail-report.md). The name already

@@ -30,6 +30,7 @@
 import path from "node:path"
 import { existsSync, readFileSync } from "node:fs"
 import sharp from "sharp"
+import { decide, listingProbs, meanUnit, usesTiles, type ConditionGuess, type ConditionWeights, type PhotoView } from "@/lib/condition-model"
 
 const MODEL = path.join(process.cwd(), "models", "clip-vision-q.onnx")
 const WEIGHTS = path.join(process.cwd(), "models", "category-model.json")
@@ -59,9 +60,8 @@ interface MedicineWeights {
   food_guard?: { min_food: number; extra: number }
 }
 
-/** The condition suggestion (2 Dec 2026), written by scripts/train-condition.ts. Optional: absent means no condition guess. */
+/** The condition suggestion (2 Dec 2026), written by scripts/train-condition.ts. Optional: absent means no condition guess. Maths in @/lib/condition-model. */
 const CONDITION = path.join(process.cwd(), "models", "condition-model.json")
-interface ConditionWeights { conds: string[]; photo_weight: number; zs_text: number[][]; lr_coef: number[][] | null; lr_intercept: number[] | null }
 
 /**
  * Specific item names and brands (2 Dec 2026), written by scripts/train-detail.mjs
@@ -136,6 +136,47 @@ export async function embedPhoto(image: Buffer): Promise<number[] | null> {
   return m ? embed(m, image) : null
 }
 
+const TILE = 224
+/**
+ * Four close-ups (3 Dec 2026): the photo's short side to 448, the centre
+ * 448 x 448, cut into a 2 x 2 grid of 224 px tiles, each embedded like a
+ * photo. They see wear at twice the detail of the whole-photo thumbnail.
+ * Returned as their unit-length mean. One batched run of the model.
+ */
+async function embedTiles(m: Loaded, image: Buffer): Promise<number[]> {
+  const S = 2 * TILE
+  const scaled = await sharp(image).rotate().removeAlpha().resize(S, S, { fit: "outside", kernel: "cubic" }).toBuffer({ resolveWithObject: true })
+  const { width, height } = scaled.info
+  const left = Math.floor((width - S) / 2)
+  const top = Math.floor((height - S) / 2)
+  const batch = new Float32Array(4 * 3 * TILE * TILE)
+  let t = 0
+  for (const [dx, dy] of [[0, 0], [TILE, 0], [0, TILE], [TILE, TILE]]) {
+    const { data } = await sharp(scaled.data).extract({ left: left + dx, top: top + dy, width: TILE, height: TILE }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    const base = t * 3 * TILE * TILE
+    for (let i = 0; i < TILE * TILE; i++) {
+      for (let c = 0; c < 3; c++) batch[base + c * TILE * TILE + i] = (data[i * 3 + c] / 255 - MEAN[c]) / STD[c]
+    }
+    t++
+  }
+  const out = await m.s.run({ [m.s.inputNames[0]]: new m.ort.Tensor("float32", batch, [4, 3, TILE, TILE]) })
+  const raw = out[m.s.outputNames[0]].data as Float32Array
+  const d = raw.length / 4
+  const tiles = [0, 1, 2, 3].map((i) => {
+    const v = Array.from(raw.slice(i * d, (i + 1) * d))
+    const n = Math.hypot(...v) || 1
+    return v.map((x) => x / n)
+  })
+  return meanUnit(tiles)
+}
+
+/** For scripts/train-condition.ts: the photo and the mean of its close-ups; null without the model. */
+export async function embedPhotoView(image: Buffer): Promise<PhotoView | null> {
+  const m = await load()
+  if (!m) return null
+  return { global: await embed(m, image), tiles: await embedTiles(m, image) }
+}
+
 const dot = (a: readonly number[], b: readonly number[]) => a.reduce((s, x, i) => s + x * b[i], 0)
 function softmax(z: number[]): number[] {
   const m = Math.max(...z)
@@ -159,12 +200,21 @@ export interface Classification {
   brand: string | null
   /** 0..1 that the photo is medicine, and whether that blocks it. Null without the medicine model. */
   medicine: { score: number; blocked: boolean } | null
-  /** The suggested condition (NEW … POOR) and 0..1 confidence. Null without the condition model. */
-  condition: { value: string; confidence: number } | null
+  /**
+   * The suggested condition (NEW … POOR), its 0..1 confidence, and whether it
+   * clears the model's confidence line. Averaged over every photo given.
+   * Null without the condition model.
+   */
+  condition: ConditionGuess | null
 }
 
-/** The photo's category and a starting name; null when the model is unavailable. */
-export async function classifyPhoto(image: Buffer): Promise<Classification | null> {
+/**
+ * The photo's category and a starting name; null when the model is unavailable.
+ * `morePhotos` (3 Dec 2026): the listing's other photos. They are used only
+ * for the condition, which is averaged over all of them; the category, name,
+ * brand and medicine check read the first photo, as before.
+ */
+export async function classifyPhoto(image: Buffer, morePhotos: Buffer[] = []): Promise<Classification | null> {
   const m = await load()
   if (!m) return null
   const e = await embed(m, image)
@@ -242,15 +292,21 @@ export async function classifyPhoto(image: Buffer): Promise<Classification | nul
   }
   let condition: Classification["condition"] = null
   if (m.cond) {
-    // Same mix as the category: a classifier trained on listings and the
-    // owners' chosen condition, and zero-shot descriptions of each condition.
+    // A classifier trained on listings and the owners' chosen condition, mixed
+    // with zero-shot descriptions; see @/lib/condition-model. With a model
+    // trained on close-ups, each photo also costs one batched run for its
+    // four tiles (about 0.2 s more per photo on the server).
     const c = m.cond
-    const pZs = softmax(c.zs_text.map((t) => 100 * dot(t, e)))
-    const pC = c.lr_coef && c.lr_intercept && c.photo_weight > 0
-      ? softmax(c.lr_coef.map((row, k) => dot(row, e) + c.lr_intercept![k])).map((x, k) => c.photo_weight * x + (1 - c.photo_weight) * pZs[k])
-      : pZs
-    const k = pC.indexOf(Math.max(...pC))
-    condition = { value: c.conds[k], confidence: Math.round(pC[k] * 100) / 100 }
+    const tiles = usesTiles(c)
+    const views: PhotoView[] = [{ global: e, tiles: tiles ? await embedTiles(m, image) : null }]
+    for (const more of morePhotos) {
+      try {
+        views.push({ global: await embed(m, more), tiles: tiles ? await embedTiles(m, more) : null })
+      } catch {
+        // A second photo that will not decode costs the guess nothing.
+      }
+    }
+    condition = decide(c, listingProbs(c, views))
   }
   // A brand keeps its own spelling ("bibigo", "iPhone"); a plain name gets a capital.
   const name = brand || /^[a-z][A-Z]/.test(n) ? n : n.charAt(0).toUpperCase() + n.slice(1)
