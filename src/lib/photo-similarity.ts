@@ -14,7 +14,9 @@
  *
  * Embeddings are stored per photo (ItemImage.embedding) once a listing is
  * posted (embedItemPhotos, run after the response) or by
- * scripts/backfill-photo-embeddings.ts. A full scan is fine at Baylo's size
+ * scripts/backfill-photo-embeddings.ts. A screenshot of another listing is
+ * also checked through crops of it (@/lib/screenshot-views, 3 Dec 2026).
+ * A full scan is fine at Baylo's size
  * (hundreds of photos, 384 numbers each); at tens of thousands this belongs
  * in pgvector.
  */
@@ -22,18 +24,51 @@
 import prisma from "@/lib/prisma"
 import { fetchAllowedImage } from "@/lib/safe-image-url"
 import { NOTE_CONFIDENCE, SAME_ITEM_OWN_COSINE, cosine, embedImage, reuseConfidence } from "@/lib/image-embedding"
+import { screenshotCrops, screenshotSettings } from "@/lib/screenshot-views"
 
 /** A listing the owner is still offering: the ones a second copy would duplicate. */
 const ACTIVE = ["AVAILABLE", "IN_TRADE", "PENDING_REVIEW"]
 
 export interface SimilarMatches {
   /** Closest photo of ANOTHER account's listing (any status, as the hash check). */
-  other: { itemId: string; cosine: number; confidence: number } | null
+  other: { itemId: string; cosine: number; confidence: number; viaCrop: boolean } | null
   /** Closest photo of the poster's own ACTIVE listing at or above SAME_ITEM_OWN_COSINE. */
   ownSameItem: { itemId: string; title: string; cosine: number } | null
 }
 
-export async function findSimilarPhotos(embedding: readonly number[], ownerId: string, excludeItemId?: string): Promise<SimilarMatches> {
+/**
+ * The embeddings of a photo's screenshot crops (see @/lib/screenshot-views);
+ * empty when crops are off, the photo is an ordinary one, or the model is
+ * unavailable. Never throws.
+ */
+export async function embedScreenshotCrops(image: Buffer): Promise<number[][]> {
+  if (!screenshotSettings()) return []
+  try {
+    const out: number[][] = []
+    for (const crop of await screenshotCrops(image)) {
+      const e = await embedImage(crop)
+      if (!e) return []
+      out.push(e)
+    }
+    return out
+  } catch (err) {
+    console.error("[photo-similarity] screenshot crops failed:", err instanceof Error ? err.message : err)
+    return []
+  }
+}
+
+/**
+ * `crops`: embeddings from embedScreenshotCrops. They count only against
+ * ANOTHER account's photos (a re-used photo), with the measured penalty, never
+ * for the own "same item?" question.
+ */
+export async function findSimilarPhotos(
+  embedding: readonly number[],
+  ownerId: string,
+  excludeItemId?: string,
+  crops: readonly (readonly number[])[] = [],
+): Promise<SimilarMatches> {
+  const penalty = crops.length ? (screenshotSettings()?.crop_penalty ?? null) : null
   const rows = await prisma.itemImage.findMany({
     where: { embedding: { isEmpty: false }, ...(excludeItemId ? { itemId: { not: excludeItemId } } : {}) },
     select: { itemId: true, embedding: true, item: { select: { userId: true, status: true, title: true } } },
@@ -46,9 +81,20 @@ export async function findSimilarPhotos(embedding: readonly number[], ownerId: s
       if (ACTIVE.includes(r.item.status as string) && c >= SAME_ITEM_OWN_COSINE && (!own || c > own.cosine)) {
         own = { itemId: r.itemId, title: r.item.title, cosine: c }
       }
-    } else if (!other || c > other.cosine) {
-      other = { itemId: r.itemId, cosine: c, confidence: reuseConfidence(c) }
+      continue
     }
+    let best = c
+    let viaCrop = false
+    if (penalty !== null) {
+      for (const v of crops) {
+        const cc = cosine(v, r.embedding) - penalty
+        if (cc > best) {
+          best = cc
+          viaCrop = true
+        }
+      }
+    }
+    if (!other || best > other.cosine) other = { itemId: r.itemId, cosine: best, confidence: reuseConfidence(best), viaCrop }
   }
   return { other, ownSameItem: own }
 }
@@ -66,24 +112,27 @@ export async function embedItemPhotos(itemId: string): Promise<void> {
       select: { userId: true, images: { select: { position: true, url: true, embedding: true } } },
     })
     if (!item) return
-    const vectors: number[][] = []
+    const vectors: { v: number[]; crops: number[][] }[] = []
     for (const img of item.images) {
       let v = img.embedding
+      let crops: number[][] = []
       if (!v.length) {
         try {
-          const e = await embedImage(await fetchAllowedImage(img.url))
+          const buffer = await fetchAllowedImage(img.url)
+          const e = await embedImage(buffer)
           if (!e) return // model unavailable: nothing to do
           v = e
+          crops = await embedScreenshotCrops(buffer)
           await prisma.itemImage.update({ where: { itemId_position: { itemId, position: img.position } }, data: { embedding: v } })
         } catch {
           continue
         }
       }
-      vectors.push(v)
+      vectors.push({ v, crops })
     }
     let best = 0
-    for (const v of vectors) {
-      const m = await findSimilarPhotos(v, item.userId, itemId)
+    for (const { v, crops } of vectors) {
+      const m = await findSimilarPhotos(v, item.userId, itemId, crops)
       if (m.other && m.other.confidence > best) best = m.other.confidence
     }
     await prisma.item.update({
