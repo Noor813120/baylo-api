@@ -21,6 +21,7 @@
     "train:condition": "tsx --tsconfig tsconfig.json --env-file=.env scripts/train-condition.ts",
     "review:condition": "tsx --tsconfig tsconfig.json --env-file=.env scripts/review-condition.ts",
     "train:screenshots": "tsx --tsconfig tsconfig.json --env-file=.env scripts/train-screenshots.ts",
+    "check:brands": "tsx --tsconfig tsconfig.json scripts/check-brands.ts",
     "medicine:test-photos": "node scripts/fetch-medicine-test.mjs",
     "retrain:category": "tsx --tsconfig tsconfig.json --env-file=.env scripts/retrain-category.ts",
     "tune:recommender": "tsx --tsconfig tsconfig.json --env-file=.env scripts/tune-recommender.ts",
