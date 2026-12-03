@@ -25,24 +25,22 @@
 // The owners' own choices are the answer key, and people mostly pick Good or
 // Like new, so the report gives "exact" and "within one step" side by side.
 //
+// Labels: the owner's condition, or the correction made with
+// `npm run review:condition` (ml/condition-labels.json, see
+// scripts/lib/condition-data.ts). Corrections never change the listing.
+//
 // Writes models/condition-model.json (read by @/lib/item-classifier) and
 // models/condition-report.md for the manuscript. The math is shared with the
 // server in @/lib/condition-model, so the report's numbers are the app's.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { writeFileSync } from "node:fs"
 import { resolve } from "node:path"
-import prisma from "../src/lib/prisma"
-import { embedPhotoView } from "../src/lib/item-classifier"
-import { classifierInput, decide, listingProbs, type ConditionWeights, type PhotoView } from "../src/lib/condition-model"
+import { classifierInput, decide, listingProbs, type ConditionWeights } from "../src/lib/condition-model"
+import { CONDS, LABEL, disconnect, loadConditionData, type Photo } from "./lib/condition-data"
 import { fit } from "./lib/logreg"
 
 const OUT = resolve(__dirname, "../models/condition-model.json")
 const REPORT = resolve(__dirname, "../models/condition-report.md")
-const CACHE = resolve(__dirname, "../ml-data/embeddings.json")
-/** The mean of each photo's four close-ups, by URL (3 Dec 2026). */
-const TILE_CACHE = resolve(__dirname, "../ml-data/embeddings-tiles.json")
 
-const CONDS = ["NEW", "LIKE_NEW", "GOOD", "FAIR", "POOR"] as const
-const LABEL: Record<(typeof CONDS)[number], string> = { NEW: "New", LIKE_NEW: "Like new", GOOD: "Good", FAIR: "Fair", POOR: "Poor" }
 
 const PROMPTS: Record<(typeof CONDS)[number], string[]> = {
   NEW: [
@@ -85,8 +83,6 @@ const TARGET_PRECISION = 0.75
 const LINES = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 1000) / 10 : 0)
 
-type Photo = { item: string; cat: number; view: PhotoView }
-
 async function main() {
   const { loadTransformers, textEmbeddings } = await import("./lib/clip-text.mjs")
   const tf = await loadTransformers(resolve(__dirname, ".."))
@@ -103,43 +99,10 @@ async function main() {
     zs.push(mean.map((x) => x / n))
   }
 
-  // Food has no condition in the app (it has an amount instead), so it is left out.
-  const items = await prisma.item.findMany({
-    where: { status: { in: ["AVAILABLE", "IN_TRADE", "TRADED", "OWNED"] as never }, moderationHiddenAt: null, category: { not: "FOOD" as never } },
-    select: { id: true, condition: true, images: { select: { url: true }, orderBy: { position: "asc" } } },
-  })
-  const cache: Record<string, number[]> = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, "utf8")) : {}
-  const tileCache: Record<string, number[]> = existsSync(TILE_CACHE) ? JSON.parse(readFileSync(TILE_CACHE, "utf8")) : {}
-  const photos: Photo[] = []
-  let embedded = 0
-  for (const it of items) {
-    const k = CONDS.indexOf(it.condition as (typeof CONDS)[number])
-    if (k < 0) continue
-    for (const img of it.images) {
-      if (!/^https:\/\//.test(img.url)) continue
-      if (!cache[img.url] || !tileCache[img.url]) {
-        // The close-ups are new on 3 Dec, so every photo is fetched once more.
-        try {
-          const res = await fetch(img.url)
-          if (!res.ok) continue
-          const v = await embedPhotoView(Buffer.from(await res.arrayBuffer()))
-          if (!v) throw new Error("Model files missing: run npm run models")
-          cache[img.url] = v.global
-          tileCache[img.url] = v.tiles!
-          if (++embedded % 20 === 0) console.log(`  embedded ${embedded} photos ...`)
-        } catch (err) {
-          if (err instanceof Error && err.message.startsWith("Model files")) throw err
-          continue
-        }
-      }
-      photos.push({ item: it.id, cat: k, view: { global: cache[img.url], tiles: tileCache[img.url] } })
-    }
-  }
-  mkdirSync(resolve(__dirname, "../ml-data"), { recursive: true })
-  writeFileSync(CACHE, JSON.stringify(cache))
-  writeFileSync(TILE_CACHE, JSON.stringify(tileCache))
+  // Owner's conditions, with any corrections from `npm run review:condition`.
+  const { photos, embedded, corrections, skipped } = await loadConditionData()
   const listings = new Set(photos.map((r) => r.item)).size
-  console.log(`[condition] ${photos.length} photos from ${listings} listings (${embedded} newly embedded)`)
+  console.log(`[condition] ${photos.length} photos from ${listings} listings (${embedded} newly embedded, ${corrections} corrected labels, ${skipped} left out after review)`)
   if (photos.length < 20) {
     console.error("[condition] fewer than 20 photos with a condition: not enough to test it. Nothing written.")
     process.exit(1)
@@ -226,7 +189,7 @@ async function main() {
     lr_intercept: m?.intercept ?? null,
     features: best.features,
     min_confidence: minConfidence,
-    cv: { exact: best.exact, near: best.near, photo_exact: best.photoExact, photos: photos.length, listings, coverage, precision },
+    cv: { exact: best.exact, near: best.near, photo_exact: best.photoExact, photos: photos.length, listings, coverage, precision, corrected_labels: corrections, left_out: skipped },
   }))
 
   const report = [
@@ -236,7 +199,7 @@ async function main() {
     "",
     "**How it works:** the photo model compares each photo with descriptions of each condition (New, Like new, Good, Fair, Poor) and with what it learned from Baylo listings and the condition their owners chose. Since 3 Dec 2026 it can also read four close-ups of each photo, where wear is easier to see, and it averages over all of a listing's photos. When it is not confident enough, the Condition field starts at Good and the app asks the person to check it instead of presenting a guess.",
     "",
-    `**Tested on:** ${photos.length} photos from ${listings} listings (food left out: it has an amount, not a condition), with grouped 5-fold cross-validation, so every score is on listings the model did not learn from. Scores are per listing. The answer key is the condition each owner picked.`,
+    `**Tested on:** ${photos.length} photos from ${listings} listings (food left out: it has an amount, not a condition), with grouped 5-fold cross-validation, so every score is on listings the model did not learn from. Scores are per listing. The answer key is the condition each owner picked${corrections ? `, with ${corrections} corrected by hand after review (\`npm run review:condition\`, ml/condition-labels.json)` : ""}${skipped ? `; ${skipped} listing(s) whose photos do not show the condition were left out` : ""}.`,
     "",
     "| | Exact | Within one step |",
     "|---|---:|---:|",
@@ -272,11 +235,11 @@ async function main() {
   ].join("\n")
   writeFileSync(REPORT, report)
   console.log("[condition] wrote models/condition-model.json and models/condition-report.md")
-  await prisma.$disconnect()
+  await disconnect()
 }
 
 main().catch(async (err) => {
   console.error(err)
-  await prisma.$disconnect()
+  await disconnect()
   process.exit(1)
 })
