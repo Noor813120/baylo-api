@@ -90,6 +90,15 @@ const nextConfig: NextConfig = {
       "./node_modules/@tesseract.js-data/eng/4.0.0_best_int/**",
       "./node_modules/tesseract.js/src/**",
       "./node_modules/tesseract.js-core/**",
+      // The worker thread is started from a file path, so the tracer never
+      // sees what it require()s. Without these the worker died on Vercel with
+      // "Cannot find module 'bmp-js'", the read hung until the 30 s limit,
+      // and every ID went to an admin (3 Dec 2026). tesseract.js 6's own
+      // dependencies, and node-fetch's.
+      ...[
+        "bmp-js", "idb-keyval", "is-url", "node-fetch", "regenerator-runtime",
+        "wasm-feature-detect", "zlibjs", "whatwg-url", "tr46", "webidl-conversions",
+      ].map((m) => `./node_modules/${m}/**`),
     ],
     // Photo category (29 Nov 2026, @/lib/item-classifier).
     "/api/ai/identify": [
