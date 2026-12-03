@@ -1,0 +1,29 @@
+{
+  "about": "Screenshot crops for the similar-photo check (2026-12-03), measured by npm run train:screenshots on 60 Baylo photos and 150 ordinary photos. See models/screenshot-report.md.",
+  "enabled": true,
+  "crop_penalty": 0.12,
+  "measured": {
+    "photos": 60,
+    "ordinary": 150,
+    "note_cosine": 0.775,
+    "block_cosine": 0.867,
+    "before": {
+      "caught_note": {
+        "full screenshot": 83.3,
+        "letterboxed": 76.7,
+        "cropped": 100,
+        "tight crop": 100
+      },
+      "false_flags": 6
+    },
+    "after": {
+      "caught_note": {
+        "full screenshot": 93.3,
+        "letterboxed": 96.7,
+        "cropped": 100,
+        "tight crop": 100
+      },
+      "false_flags": 6
+    }
+  }
+}
