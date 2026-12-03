@@ -39,6 +39,16 @@ function getWorker(): Promise<Worker> {
   return workerPromise
 }
 
+/**
+ * Drops the cached worker so the next ID starts a fresh one. Called after a
+ * failed or timed-out read: a worker that crashed or hung must not be reused.
+ */
+export function resetOcrWorker(): void {
+  const current = workerPromise
+  workerPromise = null
+  current?.then((w) => w.terminate()).catch(() => {})
+}
+
 /** Variance of the Laplacian on a 1000 px greyscale copy. */
 export async function measureSharpness(image: Buffer): Promise<number> {
   const { data, info } = await sharp(image)

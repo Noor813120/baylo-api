@@ -10,7 +10,7 @@
  */
 
 import { autoCheckId, type AutoCheckResult, type IdTypeDb } from "@/lib/id-auto-check"
-import { measureSharpness, readIdText } from "@/lib/id-ocr"
+import { measureSharpness, readIdText, resetOcrWorker } from "@/lib/id-ocr"
 
 /** The whole read must finish in this long; Vercel's function limit is set above it. */
 const TIME_LIMIT_MS = 30_000
@@ -44,6 +44,7 @@ export async function runIdAutoCheck(
   } catch (err) {
     const error = err instanceof Error ? err.message : "unknown error"
     console.error("[id-auto-check] failed; the submission goes to an admin:", error)
+    resetOcrWorker()
     return { ok: false, error }
   } finally {
     if (timer) clearTimeout(timer)
