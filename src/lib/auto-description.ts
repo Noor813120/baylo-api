@@ -5,17 +5,15 @@
  * The panel asked to "enhance the description for Standard Item". Before, a
  * blank description was saved as a copy of the title, so the listing page
  * said "Electric fan" twice. Now the server writes it from what the listing
- * already knows: the condition in plain words, the category, the bracket and
- * value, what comes with it, and what the owner wants back. A description
+ * already knows: the title and the condition in plain words. (Until 3 Dec
+ * 2026 it also listed the category, the bracket with its leaves value, what
+ * comes with it and what the owner wants back; the page shows those itself.) A description
  * of 20 characters or more is the owner's own and is kept exactly as typed;
  * a shorter one is kept after the title and the details follow it.
  *
  * Perishables are not touched: their page shows the amount and the closing
  * time instead, and they keep the old title fallback.
  */
-
-import { bracketOf } from "@/lib/brackets"
-import { categoryLabel } from "@/lib/v1/taxonomy"
 
 /** Under this many characters, the owner's text is a start, not a description. */
 export const SHORT_DESCRIPTION = 20
@@ -57,14 +55,9 @@ export function describeListing(input: DescriptionInput): string {
   lines.push(own ? `${sentence(input.title)} ${sentence(own)}` : sentence(input.title))
   const cond = CONDITION_LINE[input.condition]
   if (cond) lines.push(cond)
-  const facts = [`Category: ${categoryLabel(input.category)}.`]
-  if (input.valueLeaves != null && input.valueLeaves > 0) {
-    facts.push(`Bracket ${bracketOf(input.valueLeaves)} on Baylo (${input.valueLeaves.toLocaleString("en-US")} leaves).`)
-  }
-  lines.push(facts.join(" "))
-  if (input.included && input.included.length > 0) lines.push(`Comes with: ${input.included.join(", ")}.`)
-  const wants = input.wantedItems?.trim()
-  if (wants) lines.push(`Looking for: ${wants.replace(/[.\s]+$/, "")}.`)
-  lines.push("Swap at a Baylo Safe Hub.")
+  // Nothing else (3 Dec 2026, john): the listing page already shows the
+  // category, the bracket, "Comes with", "Looking for" and the Safe Hubs on
+  // their own, so the text repeated them, and "(520 leaves)" told everyone
+  // the value, which other people are never shown.
   return lines.join("\n")
 }
