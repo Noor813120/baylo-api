@@ -19,6 +19,7 @@
     "train:medicine": "node scripts/train-medicine.mjs",
     "train:detail": "node scripts/train-detail.mjs",
     "train:condition": "tsx --tsconfig tsconfig.json --env-file=.env scripts/train-condition.ts",
+    "review:condition": "tsx --tsconfig tsconfig.json --env-file=.env scripts/review-condition.ts",
     "medicine:test-photos": "node scripts/fetch-medicine-test.mjs",
     "retrain:category": "tsx --tsconfig tsconfig.json --env-file=.env scripts/retrain-category.ts",
     "tune:recommender": "tsx --tsconfig tsconfig.json --env-file=.env scripts/tune-recommender.ts",
