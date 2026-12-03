@@ -34,7 +34,10 @@ let text
 export async function textEmbeddings(tf, prompts) {
   text ??= {
     tok: await tf.AutoTokenizer.from_pretrained(CLIP_MODEL, { progress_callback }),
-    model: await tf.CLIPTextModelWithProjection.from_pretrained(CLIP_MODEL, { dtype: "q8", progress_callback }),
+    // fp32 (3 Dec 2026): the 8-bit text model distorts prompts (cosine 0.84
+    // against the real numbers). Text runs only in these scripts, so size and
+    // speed do not matter; the category model's prompts were always fp32.
+    model: await tf.CLIPTextModelWithProjection.from_pretrained(CLIP_MODEL, { dtype: "fp32", progress_callback }),
   }
   const out = []
   for (let i = 0; i < prompts.length; i += 32) {

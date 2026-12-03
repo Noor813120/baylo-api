@@ -11,7 +11,7 @@ Zero-shot on the same CLIP ViT-B/32 photo embedding the category already uses. N
 
 ## Test
 
-247 photos the model had never seen, run through the same maths as the server (`src/lib/item-classifier.ts`):
+247 photos the model had never seen, run through the same maths as the server (`src/lib/item-classifier.ts`) and the same 8-bit compressed CLIP image model it runs (re-measured 3 Dec 2026; the first run used the full-precision model):
 
 | Set | Photos | What it checks |
 |---|---|---|
@@ -23,12 +23,12 @@ Brand results at the chosen thresholds:
 | | Count |
 |---|---|
 | Photos with a known brand | 56 |
-| ...brand named correctly | 27 (48%) |
-| ...a different brand named | 3 |
+| ...brand named correctly | 25 (45%) |
+| ...a different brand named | 2 |
 | Photos with no known brand | 191 |
-| ...a brand named anyway | 3 (1.6%) |
+| ...a brand named anyway | 2 (1%) |
 
-The thresholds favour precision: a missed brand leaves the plain name, which is what the person had before, while a wrong brand has to be deleted from the title. Loosening them (margin 1.0) names 33 brands but puts a brand on 24 photos that have none.
+The thresholds favour precision: a missed brand leaves the plain name, which is what the person had before, while a wrong brand has to be deleted from the title. Loosening them (margin 1.5, gap 1) names the same 25 brands but puts a brand on 12 photos that have none.
 
 Most misses are catalogue shoe photos where the logo is small or hidden, and dairy cartons whose brands look alike. Brands printed large on the item (juice, oat milk, tumblers and bottles, electronics) are where it does best.
 
@@ -51,6 +51,6 @@ CLIP's colour reading agreed with the product's listed colour on 25 of 49 photos
 
 ## Caveats
 
-- The test used the full-precision CLIP image model; the server runs the quantised export of the same weights, which can move scores slightly.
+- The compressed image model was rebuilt here from the same OpenAI weights with the same recipe (dynamic 8-bit, 88.6 MB), since Hugging Face was not reachable; it should match the server's file closely but is not byte-identical.
 - No Stanley photo was in the test sets. Check one with `npx tsx scripts/check-identify.ts tumbler.jpg`.
 - To add a brand or product, add a line to `ml/detail-vocab.json` and run `npm run train:detail`.

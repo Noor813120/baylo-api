@@ -201,8 +201,8 @@ export async function classifyPhoto(image: Buffer): Promise<Classification | nul
   // is scored like a name. It is used only when it beats the best plain name
   // by `margin` AND the best product of any OTHER brand by `gap`: a photo that
   // looks like "a tumbler" but not like any one brand's tumbler keeps the plain
-  // name. Measured on 247 photos: about half of visible brands are named, and
-  // a brand is put on 1.6% of photos that have none. A wrong guess is one tap
+  // name. Measured on 247 photos: 45% of known brands are named, and a brand
+  // is put on 1% of photos that have none. A wrong guess is one tap
   // to fix in the title, so precision is what the thresholds protect.
   let brand: string | null = null
   if (m.detail) {

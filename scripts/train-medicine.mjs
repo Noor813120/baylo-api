@@ -39,6 +39,16 @@ const MEDICINE = [
   "a photo of medicine drops in a small bottle",
   "a photo of ointment cream in a medicine tube",
   "a photo of a strip of tablets",
+  // Over-the-counter boxes and bottles (3 Dec 2026): pharmacy-shelf medicine
+  // photos were the ones most often missed.
+  "a photo of a box of pain reliever tablets",
+  "a photo of allergy medicine",
+  "a photo of children's liquid medicine",
+  "a photo of cold and flu medicine",
+  "a photo of a box of ibuprofen",
+  "a photo of an over-the-counter medicine package",
+  "a photo of antacid tablets",
+  "a photo of a medicine bottle with a dosage label",
 ]
 const ALLOWED = [
   "a photo of a vitamin supplement bottle",
@@ -93,6 +103,29 @@ const ALLOWED = [
   "a photo of a toothbrush and toothpaste",
   "a photo of pet food",
   "a photo of seeds and gardening supplies",
+  // 3 Dec 2026: dairy cartons, toiletries and supplement bottles were the
+  // allowed things most often blocked, and a snack pack laid on a bed (the
+  // bibigo photo) still scored as medicine.
+  "a photo of a carton of milk",
+  "a photo of a juice carton",
+  "a photo of a yogurt cup",
+  "a photo of a dairy product package",
+  "a photo of vitamin gummies",
+  "a photo of a protein powder tub",
+  "a photo of a bottle of hand soap",
+  "a photo of deodorant",
+  "a photo of mouthwash",
+  "a photo of a Korean snack package",
+  "a photo of snack packs on a bed",
+  "a photo of a pack of dried seaweed",
+  "a photo of fish supplement softgels in a bottle",
+  "a photo of a multivitamin bottle",
+  "a photo of a herbal supplement bottle",
+  "a photo of body wash",
+  "a photo of a shaving product",
+  "a photo of toiletries",
+  "a photo of a household cleaning product bottle",
+  "a photo of a spray bottle",
 ]
 
 let tf
@@ -126,7 +159,11 @@ let text
 async function textEmbeddings(prompts) {
   text ??= {
     tok: await AutoTokenizer.from_pretrained(MODEL, { progress_callback }),
-    model: await CLIPTextModelWithProjection.from_pretrained(MODEL, { dtype: "q8", progress_callback }),
+    // fp32, NOT q8 (3 Dec 2026). The 8-bit text model moves each prompt's
+    // numbers far from the real ones (cosine 0.84 on these prompts), and with
+    // 90 prompts in one comparison that was enough to block a pack of seaweed
+    // snacks. The text model only runs here, never on the server.
+    model: await CLIPTextModelWithProjection.from_pretrained(MODEL, { dtype: "fp32", progress_callback }),
   }
   const inputs = text.tok(prompts, { padding: true, truncation: true })
   const { text_embeds } = await text.model(inputs)
@@ -189,7 +226,7 @@ if (existsSync(cachePath)) {
     }
     medScores.sort((a, b) => a[0] - b[0])
     if (medScores.length) {
-      w.threshold = Math.min(0.9, Math.max(0.5, Math.round((top + 0.03) * 100) / 100))
+      w.threshold = Math.min(0.9, Math.max(0.45, Math.round((top + 0.03) * 100) / 100))
       const caught = medScores.filter(([s]) => s >= w.threshold).length
       console.log(`[medicine] catches ${caught} of ${medScores.length} medicine photos at ${(w.threshold * 100).toFixed(0)}%`)
       for (const [s, f] of medScores.filter(([s]) => s < w.threshold)) console.log(`  missed: ${(s * 100).toFixed(1)}%  ${f}`)

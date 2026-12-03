@@ -1,5 +1,27 @@
 # Medicine check: report
 
+## 3 Dec 2026 rebuild (read this first)
+
+A pack of bibigo seaweed snacks was being blocked as medicine. The cause was not the prompts but how they were turned into numbers: the training script used the 8-bit compressed CLIP **text** model, whose numbers for these prompts are far from the real ones (cosine 0.84). The prompts are now built with the full-precision text model (the server never runs the text model, so this costs nothing at run time), 8 more medicine descriptions and 20 more allowed look-alikes were added, and the line moved to **45%**.
+
+Tested on 379 photos through the same compressed image model the server runs:
+
+| Photos | Before (q8 prompts, line 52%) | After (fp32 prompts, line 45%) |
+|---|---:|---:|
+| Over-the-counter medicine (boxes, bottles, tablets) | 37 of 42 blocked | 32 of 42 blocked |
+| Vitamins and supplements (allowed) | 5 of 25 blocked | 1 of 25 blocked |
+| Toiletries and skincare (allowed) | 4 of 25 blocked | 0 of 25 blocked |
+| Packaged snacks | 0 of 40 blocked | 0 of 40 blocked |
+| Grocery packages, fruit, vegetables (phone photos) | 2 of 111 blocked | 0 of 111 blocked |
+| Other products (60 kinds) | 2 of 135 blocked | 1 of 135 blocked |
+| The bibigo seaweed photo | blocked (52.1%) | allowed (9.2%) |
+
+Wrongly blocked allowed photos: 13 of 337 before, 2 of 337 after. A medicine photo that slips past still meets the title and description word check.
+
+Not re-checked: the 183 real Baylo listing photos below, which need the database. Run `npm run train:medicine` on the PC to score them again with the new prompts; it now uses the full-precision text model and keeps the line at 45% or above.
+
+## 1 Dec 2026 report (previous model)
+
 Generated 2026-12-01 14:30 UTC by `npm run train:medicine`.
 
 **How it works:** each photo is compared with 12 descriptions of medicine and 50 descriptions of allowed things that look similar (vitamins, snack packs, lotion, gym gear...). The medicine share of that comparison is the score; a photo at or above the line is blocked.
