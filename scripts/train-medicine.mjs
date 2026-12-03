@@ -39,6 +39,15 @@ const MEDICINE = [
   "a photo of medicine drops in a small bottle",
   "a photo of ointment cream in a medicine tube",
   "a photo of a strip of tablets",
+  // Over-the-counter packs it missed (3 Dec 2026): children's syrups in their
+  // box, cold and flu boxes, pharmacy boxes of tablets. Measured on the 124
+  // photos in ml/medicine-test/: 84% caught at the 52% line before, 93% after.
+  "a photo of a box of children's liquid medicine",
+  "a photo of a cold and flu medicine box",
+  "a photo of a bottle of liquid medicine with a dosing cup",
+  "a photo of a box of pain relief tablets",
+  "a photo of an over-the-counter medicine package from a pharmacy",
+  "a photo of allergy relief medicine",
 ]
 const ALLOWED = [
   "a photo of a vitamin supplement bottle",
@@ -78,6 +87,12 @@ const ALLOWED = [
   "a photo of coffee sachets",
   "a photo of candy wrappers",
   "a photo of biscuits in a pack",
+  // Cartons and boxes the new medicine-box prompts pulled up (3 Dec 2026).
+  "a photo of a carton of milk",
+  "a photo of a juice carton",
+  "a photo of a box of tea",
+  "a photo of a box of cereal",
+  "a photo of vitamin gummies",
   "a photo of a chocolate bar",
   "a photo of canned goods",
   "a photo of a juice box",
@@ -126,6 +141,12 @@ let text
 async function textEmbeddings(prompts) {
   text ??= {
     tok: await AutoTokenizer.from_pretrained(MODEL, { progress_callback }),
+    // q8 on purpose (3 Dec 2026). Prompts built with the full-precision text
+    // model looked better on shop and catalogue photos but scored real Baylo
+    // listings up to 84% medicine (a raincoat set at 80%), so the line had to
+    // sit at 87% and missed 8 of 28 medicines. These q8 prompts are the ones
+    // checked against every real listing. Do not change the dtype without
+    // re-running this script and reading the report.
     model: await CLIPTextModelWithProjection.from_pretrained(MODEL, { dtype: "q8", progress_callback }),
   }
   const inputs = text.tok(prompts, { padding: true, truncation: true })
@@ -165,7 +186,11 @@ if (args[0] === "--test") {
 }
 
 console.log("[medicine] loading the CLIP text model (first run downloads it) ...")
-const w = { med_text: await textEmbeddings(MEDICINE), neg_text: await textEmbeddings(ALLOWED), threshold: 0.6 }
+// food_guard (3 Dec 2026): a photo the CATEGORY model reads as FOOD with 60%+
+// confidence needs 25 points more to be blocked. A pack of seaweed snacks
+// scored 52.1% here, just over the line, while the category model was 81%
+// sure it was food. Applied at run time in @/lib/item-classifier.
+const w = { med_text: await textEmbeddings(MEDICINE), neg_text: await textEmbeddings(ALLOWED), threshold: 0.6, food_guard: { min_food: 0.6, extra: 0.25 } }
 
 const cachePath = resolve(root, "ml-data/embeddings.json")
 if (existsSync(cachePath)) {
@@ -176,16 +201,20 @@ if (existsSync(cachePath)) {
   const top = scores[0]?.[0] ?? 0
   w.threshold = Math.min(0.9, Math.max(0.6, Math.round((top + 0.05) * 100) / 100))
 
-  // Real medicine photos (1 Dec 2026): ml-data/medicine-test/, any jpg/png/webp.
-  // With them the line can sit just above the highest real listing instead of
-  // at a cautious 60%, and the report says how many medicines it catches.
-  const testDir = resolve(root, "ml-data/medicine-test")
+  // Real medicine photos: ml/medicine-test/ (124 over-the-counter packs,
+  // committed, 3 Dec 2026; see its SOURCES.md) and ml-data/medicine-test/
+  // (your own, not committed), any jpg/png/webp. With them the line can sit
+  // just above the highest real listing instead of at a cautious 60%, and the
+  // report says how many medicines it catches.
+  const testFiles = []
+  for (const dir of [resolve(root, "ml/medicine-test"), resolve(root, "ml-data/medicine-test")]) {
+    if (existsSync(dir)) for (const f of readdirSync(dir)) if (/\.(jpe?g|png|webp)$/i.test(f)) testFiles.push([dir, f])
+  }
   const medScores = []
-  if (existsSync(testDir)) {
-    const files = readdirSync(testDir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
-    if (files.length) console.log(`[medicine] scoring ${files.length} medicine test photos (first run downloads the image model) ...`)
-    for (const f of files) {
-      try { medScores.push([score(w, await imageEmbedding(resolve(testDir, f))), f]) } catch (err) { console.log(`  skipped ${f}: ${err instanceof Error ? err.message : err}`) }
+  {
+    if (testFiles.length) console.log(`[medicine] scoring ${testFiles.length} medicine test photos (first run downloads the image model) ...`)
+    for (const [dir, f] of testFiles) {
+      try { medScores.push([score(w, await imageEmbedding(resolve(dir, f))), f]) } catch (err) { console.log(`  skipped ${f}: ${err instanceof Error ? err.message : err}`) }
     }
     medScores.sort((a, b) => a[0] - b[0])
     if (medScores.length) {

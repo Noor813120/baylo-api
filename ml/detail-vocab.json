@@ -1,0 +1,4772 @@
+{
+ "items": [
+  {
+   "name": "gaming laptop",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "MacBook laptop",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "Chromebook",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "Android smartphone",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "iPhone",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "foldable phone",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "iPad",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "drawing tablet",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "wireless earbuds",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "over-ear headphones",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "noise-cancelling headphones",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "wired earphones",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "portable speaker",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "soundbar",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "party speaker",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "DSLR camera",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "mirrorless camera",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "instant camera",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "action camera",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "film camera",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "camera lens",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "webcam",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "gaming monitor",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "mechanical keyboard",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "wireless mouse",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "gaming mouse",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "external hard drive",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "USB flash drive",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "memory card",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "phone charger",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "laptop charger",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "charging cable",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "wireless charger",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "smart watch",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "fitness tracker",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "stand fan",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "desk fan",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "ceiling fan",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "air cooler",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "air fryer",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "blender",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "juicer",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "coffee maker",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "espresso machine",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "toaster",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "oven toaster",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "induction cooker",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "electric stove",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "slow cooker",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "stand mixer",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "hand mixer",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "food processor",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "vacuum cleaner",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "robot vacuum",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "electric iron",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "flat-screen TV",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "smart TV",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "projector",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "streaming stick",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "wifi router",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "pocket wifi",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "radio",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "digital clock",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "electric toothbrush",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "hair clipper",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "shaver",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "curling iron",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "hair straightener",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "desk lamp",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "LED strip lights",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "ring light",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "tripod",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "drone",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "calculator",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "VR headset",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "sewing machine",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "washing machine",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "air conditioner",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "water dispenser",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "electric guitar amplifier",
+   "cat": "ELECTRONICS"
+  },
+  {
+   "name": "graphic t-shirt",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "plain white t-shirt",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "long sleeve shirt",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "button-down shirt",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "blouse",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "crop top",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "tank top",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "sweater",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "cardigan",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "sweatshirt",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "zip hoodie",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "varsity jacket",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "leather jacket",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "bomber jacket",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "windbreaker",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "puffer jacket",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "blazer",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "suit",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "maxi dress",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "sundress",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "skirt",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "pleated skirt",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "wide-leg pants",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "cargo pants",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "sweatpants",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "joggers",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "leggings",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "denim shorts",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "basketball jersey",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "football jersey",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "school uniform",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "pajamas",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "swimsuit",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "running shoes",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "basketball shoes",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "high-top sneakers",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "white sneakers",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "canvas sneakers",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "slip-on shoes",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "loafers",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "leather shoes",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "high heels",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "boots",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "rubber slippers",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "flip-flops",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "bucket hat",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "baseball cap",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "beanie",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "socks",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "scarf",
+   "cat": "CLOTHING"
+  },
+  {
+   "name": "leather handbag",
+   "cat": "BAGS"
+  },
+  {
+   "name": "shoulder bag",
+   "cat": "BAGS"
+  },
+  {
+   "name": "crossbody bag",
+   "cat": "BAGS"
+  },
+  {
+   "name": "clutch bag",
+   "cat": "BAGS"
+  },
+  {
+   "name": "school backpack",
+   "cat": "BAGS"
+  },
+  {
+   "name": "laptop backpack",
+   "cat": "BAGS"
+  },
+  {
+   "name": "hiking backpack",
+   "cat": "BAGS"
+  },
+  {
+   "name": "drawstring bag",
+   "cat": "BAGS"
+  },
+  {
+   "name": "duffel bag",
+   "cat": "BAGS"
+  },
+  {
+   "name": "gym bag",
+   "cat": "BAGS"
+  },
+  {
+   "name": "belt bag",
+   "cat": "BAGS"
+  },
+  {
+   "name": "fanny pack",
+   "cat": "BAGS"
+  },
+  {
+   "name": "trolley suitcase",
+   "cat": "BAGS"
+  },
+  {
+   "name": "carry-on luggage",
+   "cat": "BAGS"
+  },
+  {
+   "name": "laptop sleeve",
+   "cat": "BAGS"
+  },
+  {
+   "name": "coin purse",
+   "cat": "BAGS"
+  },
+  {
+   "name": "cardholder",
+   "cat": "BAGS"
+  },
+  {
+   "name": "makeup pouch",
+   "cat": "BAGS"
+  },
+  {
+   "name": "canvas tote bag",
+   "cat": "BAGS"
+  },
+  {
+   "name": "eco bag",
+   "cat": "BAGS"
+  },
+  {
+   "name": "lunch bag",
+   "cat": "BAGS"
+  },
+  {
+   "name": "camera bag",
+   "cat": "BAGS"
+  },
+  {
+   "name": "perfume bottle",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "cologne",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "eyeshadow palette",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "foundation",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "face powder",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "blush",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "mascara",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "lip tint",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "lip gloss",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "skincare serum",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "sunscreen",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "facial cleanser",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "moisturizer",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "sheet masks",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "shampoo",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "body wash",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "hair oil",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "makeup brushes",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "beauty blender",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "nail kit",
+   "cat": "BEAUTY"
+  },
+  {
+   "name": "analog watch",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "digital watch",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "sports watch",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "leather strap watch",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "aviator sunglasses",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "eyeglasses",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "gold necklace",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "silver necklace",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "pendant necklace",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "beaded bracelet",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "charm bracelet",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "engagement ring",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "silver ring",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "stud earrings",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "hoop earrings",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "hair scrunchie",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "headband",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "leather belt",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "phone case",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "airpods case",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "lanyard",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "tie",
+   "cat": "ACCESSORIES"
+  },
+  {
+   "name": "gaming chair",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "monobloc chair",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "folding chair",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "bar stool",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "wooden stool",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "rocking chair",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "coffee table",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "side table",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "folding table",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "dining table",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "computer desk",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "TV stand",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "shoe rack",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "wardrobe",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "dresser",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "nightstand",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "filing cabinet",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "wall shelf",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "sofa bed",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "bean bag",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "floor mattress",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "foam mattress",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "bunk bed",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "crib",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "mirror",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "curtains",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "rug",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "clothes rack",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "laundry basket",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "drawer organizer",
+   "cat": "FURNITURE"
+  },
+  {
+   "name": "paperback novel",
+   "cat": "BOOKS"
+  },
+  {
+   "name": "hardcover book",
+   "cat": "BOOKS"
+  },
+  {
+   "name": "manga volume",
+   "cat": "BOOKS"
+  },
+  {
+   "name": "children's picture book",
+   "cat": "BOOKS"
+  },
+  {
+   "name": "reviewer book",
+   "cat": "BOOKS"
+  },
+  {
+   "name": "dictionary",
+   "cat": "BOOKS"
+  },
+  {
+   "name": "bible",
+   "cat": "BOOKS"
+  },
+  {
+   "name": "notebook",
+   "cat": "BOOKS"
+  },
+  {
+   "name": "planner",
+   "cat": "BOOKS"
+  },
+  {
+   "name": "magazine",
+   "cat": "BOOKS"
+  },
+  {
+   "name": "photo album",
+   "cat": "BOOKS"
+  },
+  {
+   "name": "coloring book",
+   "cat": "BOOKS"
+  },
+  {
+   "name": "PlayStation console",
+   "cat": "GAMING"
+  },
+  {
+   "name": "Xbox console",
+   "cat": "GAMING"
+  },
+  {
+   "name": "Nintendo Switch",
+   "cat": "GAMING"
+  },
+  {
+   "name": "handheld game console",
+   "cat": "GAMING"
+  },
+  {
+   "name": "PlayStation controller",
+   "cat": "GAMING"
+  },
+  {
+   "name": "Xbox controller",
+   "cat": "GAMING"
+  },
+  {
+   "name": "Nintendo Switch game",
+   "cat": "GAMING"
+  },
+  {
+   "name": "PlayStation game disc",
+   "cat": "GAMING"
+  },
+  {
+   "name": "gaming keyboard",
+   "cat": "GAMING"
+  },
+  {
+   "name": "gaming chair",
+   "cat": "GAMING"
+  },
+  {
+   "name": "racing wheel",
+   "cat": "GAMING"
+  },
+  {
+   "name": "arcade stick",
+   "cat": "GAMING"
+  },
+  {
+   "name": "card game",
+   "cat": "GAMING"
+  },
+  {
+   "name": "chess set",
+   "cat": "GAMING"
+  },
+  {
+   "name": "Rubik's cube",
+   "cat": "GAMING"
+  },
+  {
+   "name": "jigsaw puzzle",
+   "cat": "GAMING"
+  },
+  {
+   "name": "mahjong set",
+   "cat": "GAMING"
+  },
+  {
+   "name": "volleyball",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "soccer ball",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "badminton shuttlecocks",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "table tennis paddle",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "baseball bat",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "baseball glove",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "boxing gloves",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "punching bag",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "resistance bands",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "kettlebell",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "jump rope",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "treadmill",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "exercise bike",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "roller skates",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "inline skates",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "longboard",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "surfboard",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "fishing rod",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "hiking poles",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "sleeping bag",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "camping chair",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "cooler box",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "golf clubs",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "swim fins",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "goalkeeper gloves",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "knee pads",
+   "cat": "SPORTS"
+  },
+  {
+   "name": "road bike",
+   "cat": "BIKES"
+  },
+  {
+   "name": "folding bike",
+   "cat": "BIKES"
+  },
+  {
+   "name": "BMX bike",
+   "cat": "BIKES"
+  },
+  {
+   "name": "fixed gear bike",
+   "cat": "BIKES"
+  },
+  {
+   "name": "electric bike",
+   "cat": "BIKES"
+  },
+  {
+   "name": "electric scooter",
+   "cat": "BIKES"
+  },
+  {
+   "name": "kick scooter",
+   "cat": "BIKES"
+  },
+  {
+   "name": "bike pump",
+   "cat": "BIKES"
+  },
+  {
+   "name": "bike lights",
+   "cat": "BIKES"
+  },
+  {
+   "name": "bike lock",
+   "cat": "BIKES"
+  },
+  {
+   "name": "bike saddle",
+   "cat": "BIKES"
+  },
+  {
+   "name": "bike wheel",
+   "cat": "BIKES"
+  },
+  {
+   "name": "remote control car",
+   "cat": "TOYS"
+  },
+  {
+   "name": "plush toy",
+   "cat": "TOYS"
+  },
+  {
+   "name": "teddy bear",
+   "cat": "TOYS"
+  },
+  {
+   "name": "baby doll",
+   "cat": "TOYS"
+  },
+  {
+   "name": "fashion doll",
+   "cat": "TOYS"
+  },
+  {
+   "name": "toy robot",
+   "cat": "TOYS"
+  },
+  {
+   "name": "building blocks",
+   "cat": "TOYS"
+  },
+  {
+   "name": "toy kitchen set",
+   "cat": "TOYS"
+  },
+  {
+   "name": "toy train",
+   "cat": "TOYS"
+  },
+  {
+   "name": "toy gun",
+   "cat": "TOYS"
+  },
+  {
+   "name": "nerf blaster",
+   "cat": "TOYS"
+  },
+  {
+   "name": "ride-on toy",
+   "cat": "TOYS"
+  },
+  {
+   "name": "baby walker",
+   "cat": "TOYS"
+  },
+  {
+   "name": "stroller",
+   "cat": "TOYS"
+  },
+  {
+   "name": "educational toy",
+   "cat": "TOYS"
+  },
+  {
+   "name": "play mat",
+   "cat": "TOYS"
+  },
+  {
+   "name": "kite",
+   "cat": "TOYS"
+  },
+  {
+   "name": "slime",
+   "cat": "TOYS"
+  },
+  {
+   "name": "model kit",
+   "cat": "TOYS"
+  },
+  {
+   "name": "yo-yo",
+   "cat": "TOYS"
+  },
+  {
+   "name": "cordless drill",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "angle grinder",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "circular saw",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "hand saw",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "hammer",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "screwdriver set",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "pliers",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "socket set",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "measuring tape",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "toolbox",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "welding machine",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "air compressor",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "pressure washer",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "lawn mower",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "grass cutter",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "shovel",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "wheelbarrow",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "extension cord",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "flashlight",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "glue gun",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "soldering iron",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "multimeter",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "step ladder",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "paint roller",
+   "cat": "TOOLS"
+  },
+  {
+   "name": "classical guitar",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "bass guitar",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "guitar amplifier",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "keyboard piano",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "electronic drum set",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "cajon",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "harmonica",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "flute",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "saxophone",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "trumpet",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "microphone",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "audio mixer",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "studio monitors",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "vinyl record",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "record player",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "cassette tapes",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "guitar capo",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "music stand",
+   "cat": "MUSIC"
+  },
+  {
+   "name": "oil painting",
+   "cat": "ART"
+  },
+  {
+   "name": "watercolor painting",
+   "cat": "ART"
+  },
+  {
+   "name": "framed artwork",
+   "cat": "ART"
+  },
+  {
+   "name": "poster",
+   "cat": "ART"
+  },
+  {
+   "name": "art print",
+   "cat": "ART"
+  },
+  {
+   "name": "acrylic paint set",
+   "cat": "ART"
+  },
+  {
+   "name": "watercolor set",
+   "cat": "ART"
+  },
+  {
+   "name": "colored pencils",
+   "cat": "ART"
+  },
+  {
+   "name": "markers",
+   "cat": "ART"
+  },
+  {
+   "name": "brush set",
+   "cat": "ART"
+  },
+  {
+   "name": "easel",
+   "cat": "ART"
+  },
+  {
+   "name": "drawing pad",
+   "cat": "ART"
+  },
+  {
+   "name": "calligraphy pens",
+   "cat": "ART"
+  },
+  {
+   "name": "clay sculpture",
+   "cat": "ART"
+  },
+  {
+   "name": "embroidery",
+   "cat": "ART"
+  },
+  {
+   "name": "crochet item",
+   "cat": "ART"
+  },
+  {
+   "name": "beaded craft",
+   "cat": "ART"
+  },
+  {
+   "name": "scrapbook",
+   "cat": "ART"
+  },
+  {
+   "name": "Pokemon cards",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "sports cards",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "K-pop album",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "K-pop photocards",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "anime figure",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "Funko Pop figure",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "model car",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "vintage coin",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "banknote collection",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "vintage camera",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "vintage toy",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "comic collection",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "autographed item",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "keychain collection",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "LEGO minifigures",
+   "cat": "COLLECTIBLES"
+  },
+  {
+   "name": "dog leash",
+   "cat": "PETS"
+  },
+  {
+   "name": "dog collar",
+   "cat": "PETS"
+  },
+  {
+   "name": "pet carrier",
+   "cat": "PETS"
+  },
+  {
+   "name": "dog bowl",
+   "cat": "PETS"
+  },
+  {
+   "name": "cat litter box",
+   "cat": "PETS"
+  },
+  {
+   "name": "cat scratcher",
+   "cat": "PETS"
+  },
+  {
+   "name": "bird cage",
+   "cat": "PETS"
+  },
+  {
+   "name": "fish tank",
+   "cat": "PETS"
+  },
+  {
+   "name": "hamster cage",
+   "cat": "PETS"
+  },
+  {
+   "name": "pet clothes",
+   "cat": "PETS"
+  },
+  {
+   "name": "dog toy",
+   "cat": "PETS"
+  },
+  {
+   "name": "cat toy",
+   "cat": "PETS"
+  },
+  {
+   "name": "pet shampoo",
+   "cat": "PETS"
+  },
+  {
+   "name": "cactus",
+   "cat": "PLANTS"
+  },
+  {
+   "name": "snake plant",
+   "cat": "PLANTS"
+  },
+  {
+   "name": "money plant",
+   "cat": "PLANTS"
+  },
+  {
+   "name": "monstera",
+   "cat": "PLANTS"
+  },
+  {
+   "name": "orchid",
+   "cat": "PLANTS"
+  },
+  {
+   "name": "bonsai",
+   "cat": "PLANTS"
+  },
+  {
+   "name": "fern",
+   "cat": "PLANTS"
+  },
+  {
+   "name": "peace lily",
+   "cat": "PLANTS"
+  },
+  {
+   "name": "flowering plant",
+   "cat": "PLANTS"
+  },
+  {
+   "name": "bamboo plant",
+   "cat": "PLANTS"
+  },
+  {
+   "name": "seedlings",
+   "cat": "PLANTS"
+  },
+  {
+   "name": "plant pot",
+   "cat": "PLANTS"
+  },
+  {
+   "name": "cookies",
+   "cat": "FOOD"
+  },
+  {
+   "name": "brownies",
+   "cat": "FOOD"
+  },
+  {
+   "name": "cupcakes",
+   "cat": "FOOD"
+  },
+  {
+   "name": "donuts",
+   "cat": "FOOD"
+  },
+  {
+   "name": "chocolate bar",
+   "cat": "FOOD"
+  },
+  {
+   "name": "chips",
+   "cat": "FOOD"
+  },
+  {
+   "name": "seaweed snacks",
+   "cat": "FOOD"
+  },
+  {
+   "name": "instant noodles",
+   "cat": "FOOD"
+  },
+  {
+   "name": "canned goods",
+   "cat": "FOOD"
+  },
+  {
+   "name": "coffee beans",
+   "cat": "FOOD"
+  },
+  {
+   "name": "milk tea",
+   "cat": "FOOD"
+  },
+  {
+   "name": "fruit juice",
+   "cat": "FOOD"
+  },
+  {
+   "name": "soft drinks",
+   "cat": "FOOD"
+  },
+  {
+   "name": "bottled water",
+   "cat": "FOOD"
+  },
+  {
+   "name": "baked goods",
+   "cat": "FOOD"
+  },
+  {
+   "name": "home-cooked meal",
+   "cat": "FOOD"
+  },
+  {
+   "name": "rice meal",
+   "cat": "FOOD"
+  },
+  {
+   "name": "burger",
+   "cat": "FOOD"
+  },
+  {
+   "name": "sandwich",
+   "cat": "FOOD"
+  },
+  {
+   "name": "sushi",
+   "cat": "FOOD"
+  },
+  {
+   "name": "dumplings",
+   "cat": "FOOD"
+  },
+  {
+   "name": "fresh fruit",
+   "cat": "FOOD"
+  },
+  {
+   "name": "mangoes",
+   "cat": "FOOD"
+  },
+  {
+   "name": "bananas",
+   "cat": "FOOD"
+  },
+  {
+   "name": "eggs",
+   "cat": "FOOD"
+  },
+  {
+   "name": "meat",
+   "cat": "FOOD"
+  },
+  {
+   "name": "fish",
+   "cat": "FOOD"
+  },
+  {
+   "name": "dried fish",
+   "cat": "FOOD"
+  },
+  {
+   "name": "spices",
+   "cat": "FOOD"
+  },
+  {
+   "name": "condiments",
+   "cat": "FOOD"
+  },
+  {
+   "name": "frozen food",
+   "cat": "FOOD"
+  },
+  {
+   "name": "yogurt",
+   "cat": "FOOD"
+  },
+  {
+   "name": "milk",
+   "cat": "FOOD"
+  },
+  {
+   "name": "insulated water bottle",
+   "cat": "OTHER"
+  },
+  {
+   "name": "stainless steel tumbler",
+   "cat": "OTHER"
+  },
+  {
+   "name": "insulated tumbler with handle",
+   "cat": "OTHER"
+  },
+  {
+   "name": "travel mug",
+   "cat": "OTHER"
+  },
+  {
+   "name": "coffee mug",
+   "cat": "OTHER"
+  },
+  {
+   "name": "drinking glass",
+   "cat": "OTHER"
+  },
+  {
+   "name": "thermos flask",
+   "cat": "OTHER"
+  },
+  {
+   "name": "plastic water jug",
+   "cat": "OTHER"
+  },
+  {
+   "name": "lunch box",
+   "cat": "OTHER"
+  },
+  {
+   "name": "plates",
+   "cat": "OTHER"
+  },
+  {
+   "name": "bowls",
+   "cat": "OTHER"
+  },
+  {
+   "name": "cooking pot",
+   "cat": "OTHER"
+  },
+  {
+   "name": "frying pan",
+   "cat": "OTHER"
+  },
+  {
+   "name": "kitchen knife set",
+   "cat": "OTHER"
+  },
+  {
+   "name": "chopping board",
+   "cat": "OTHER"
+  },
+  {
+   "name": "utensil set",
+   "cat": "OTHER"
+  },
+  {
+   "name": "food storage containers",
+   "cat": "OTHER"
+  },
+  {
+   "name": "glass jars",
+   "cat": "OTHER"
+  },
+  {
+   "name": "dish rack",
+   "cat": "OTHER"
+  },
+  {
+   "name": "cleaning brush",
+   "cat": "OTHER"
+  },
+  {
+   "name": "mop",
+   "cat": "OTHER"
+  },
+  {
+   "name": "broom",
+   "cat": "OTHER"
+  },
+  {
+   "name": "trash bin",
+   "cat": "OTHER"
+  },
+  {
+   "name": "bucket",
+   "cat": "OTHER"
+  },
+  {
+   "name": "storage box",
+   "cat": "OTHER"
+  },
+  {
+   "name": "hangers",
+   "cat": "OTHER"
+  },
+  {
+   "name": "pillow",
+   "cat": "OTHER"
+  },
+  {
+   "name": "blanket",
+   "cat": "OTHER"
+  },
+  {
+   "name": "bed sheets",
+   "cat": "OTHER"
+  },
+  {
+   "name": "towel",
+   "cat": "OTHER"
+  },
+  {
+   "name": "alarm clock",
+   "cat": "OTHER"
+  },
+  {
+   "name": "wall clock",
+   "cat": "OTHER"
+  },
+  {
+   "name": "picture frame",
+   "cat": "OTHER"
+  },
+  {
+   "name": "vase",
+   "cat": "OTHER"
+  },
+  {
+   "name": "candle",
+   "cat": "OTHER"
+  },
+  {
+   "name": "decor figurine",
+   "cat": "OTHER"
+  },
+  {
+   "name": "artificial flowers",
+   "cat": "OTHER"
+  },
+  {
+   "name": "umbrella",
+   "cat": "OTHER"
+  },
+  {
+   "name": "raincoat",
+   "cat": "OTHER"
+  },
+  {
+   "name": "electric mosquito racket",
+   "cat": "OTHER"
+  },
+  {
+   "name": "first aid kit",
+   "cat": "OTHER"
+  },
+  {
+   "name": "school supplies",
+   "cat": "OTHER"
+  },
+  {
+   "name": "pen set",
+   "cat": "OTHER"
+  },
+  {
+   "name": "stationery set",
+   "cat": "OTHER"
+  },
+  {
+   "name": "sticky notes",
+   "cat": "OTHER"
+  },
+  {
+   "name": "office supplies",
+   "cat": "OTHER"
+  },
+  {
+   "name": "wallet organizer",
+   "cat": "OTHER"
+  },
+  {
+   "name": "key holder",
+   "cat": "OTHER"
+  },
+  {
+   "name": "religious item",
+   "cat": "OTHER"
+  },
+  {
+   "name": "rosary",
+   "cat": "OTHER"
+  }
+ ],
+ "brands": [
+  {
+   "brand": "Stanley",
+   "products": [
+    {
+     "title": "Stanley Quencher tumbler",
+     "prompt": "Stanley Quencher tumbler",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Stanley insulated tumbler",
+     "prompt": "Stanley insulated tumbler",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Stanley tumbler with handle",
+     "prompt": "Stanley tumbler with handle",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Stanley thermos flask",
+     "prompt": "Stanley thermos flask",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Stanley water bottle",
+     "prompt": "Stanley water bottle",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Stanley travel mug",
+     "prompt": "Stanley travel mug",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Stanley tape measure",
+     "prompt": "Stanley tape measure",
+     "cat": "TOOLS"
+    },
+    {
+     "title": "Stanley tool box",
+     "prompt": "Stanley tool box",
+     "cat": "TOOLS"
+    },
+    {
+     "title": "Stanley screwdriver set",
+     "prompt": "Stanley screwdriver set",
+     "cat": "TOOLS"
+    }
+   ]
+  },
+  {
+   "brand": "Aquaflask",
+   "products": [
+    {
+     "title": "Aquaflask water bottle",
+     "prompt": "Aquaflask water bottle",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Aquaflask insulated tumbler",
+     "prompt": "Aquaflask insulated tumbler",
+     "cat": "OTHER"
+    }
+   ]
+  },
+  {
+   "brand": "Hydro Flask",
+   "products": [
+    {
+     "title": "Hydro Flask water bottle",
+     "prompt": "Hydro Flask water bottle",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Hydro Flask insulated tumbler",
+     "prompt": "Hydro Flask insulated tumbler",
+     "cat": "OTHER"
+    }
+   ]
+  },
+  {
+   "brand": "Yeti",
+   "products": [
+    {
+     "title": "Yeti tumbler",
+     "prompt": "Yeti tumbler",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Yeti Rambler bottle",
+     "prompt": "Yeti Rambler bottle",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Yeti cooler",
+     "prompt": "Yeti cooler",
+     "cat": "SPORTS"
+    }
+   ]
+  },
+  {
+   "brand": "Owala",
+   "products": [
+    {
+     "title": "Owala water bottle",
+     "prompt": "Owala water bottle",
+     "cat": "OTHER"
+    }
+   ]
+  },
+  {
+   "brand": "Starbucks",
+   "products": [
+    {
+     "title": "Starbucks tumbler",
+     "prompt": "Starbucks tumbler",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Starbucks cold cup",
+     "prompt": "Starbucks cold cup",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Starbucks mug",
+     "prompt": "Starbucks mug",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Starbucks coffee beans",
+     "prompt": "Starbucks coffee beans",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Tupperware",
+   "products": [
+    {
+     "title": "Tupperware container",
+     "prompt": "Tupperware container",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Tupperware water bottle",
+     "prompt": "Tupperware water bottle",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Tupperware lunch box",
+     "prompt": "Tupperware lunch box",
+     "cat": "OTHER"
+    }
+   ]
+  },
+  {
+   "brand": "Lock & Lock",
+   "products": [
+    {
+     "title": "Lock & Lock food container",
+     "prompt": "Lock & Lock food container",
+     "cat": "OTHER"
+    }
+   ]
+  },
+  {
+   "brand": "Zojirushi",
+   "products": [
+    {
+     "title": "Zojirushi thermos",
+     "prompt": "Zojirushi thermos",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Zojirushi rice cooker",
+     "prompt": "Zojirushi rice cooker",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Thermos",
+   "products": [
+    {
+     "title": "Thermos flask",
+     "prompt": "Thermos flask",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Thermos food jar",
+     "prompt": "Thermos food jar",
+     "cat": "OTHER"
+    }
+   ]
+  },
+  {
+   "brand": "Corelle",
+   "products": [
+    {
+     "title": "Corelle plates",
+     "prompt": "Corelle plates",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Corelle dinnerware set",
+     "prompt": "Corelle dinnerware set",
+     "cat": "OTHER"
+    }
+   ]
+  },
+  {
+   "brand": "Apple",
+   "products": [
+    {
+     "title": "Apple iPhone",
+     "prompt": "Apple iPhone",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Apple iPad",
+     "prompt": "Apple iPad",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Apple MacBook",
+     "prompt": "Apple MacBook",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Apple AirPods",
+     "prompt": "Apple AirPods",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Apple AirPods Max headphones",
+     "prompt": "Apple AirPods Max headphones",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Apple Watch",
+     "prompt": "Apple Watch",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Apple iMac",
+     "prompt": "Apple iMac",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Apple Magic Keyboard",
+     "prompt": "Apple Magic Keyboard",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Apple charger",
+     "prompt": "Apple charger",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Samsung",
+   "products": [
+    {
+     "title": "Samsung Galaxy phone",
+     "prompt": "Samsung Galaxy phone",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Samsung Galaxy Tab",
+     "prompt": "Samsung Galaxy Tab",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Samsung Galaxy Buds",
+     "prompt": "Samsung Galaxy Buds",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Samsung Galaxy Watch",
+     "prompt": "Samsung Galaxy Watch",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Samsung smart TV",
+     "prompt": "Samsung smart TV",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Samsung monitor",
+     "prompt": "Samsung monitor",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Xiaomi",
+   "products": [
+    {
+     "title": "Xiaomi smartphone",
+     "prompt": "Xiaomi smartphone",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Xiaomi Mi Band",
+     "prompt": "Xiaomi Mi Band",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Xiaomi Redmi phone",
+     "prompt": "Xiaomi Redmi phone",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Xiaomi power bank",
+     "prompt": "Xiaomi power bank",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Xiaomi electric scooter",
+     "prompt": "Xiaomi electric scooter",
+     "cat": "BIKES"
+    }
+   ]
+  },
+  {
+   "brand": "Oppo",
+   "products": [
+    {
+     "title": "Oppo smartphone",
+     "prompt": "Oppo smartphone",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Vivo",
+   "products": [
+    {
+     "title": "Vivo smartphone",
+     "prompt": "Vivo smartphone",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Realme",
+   "products": [
+    {
+     "title": "Realme smartphone",
+     "prompt": "Realme smartphone",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Huawei",
+   "products": [
+    {
+     "title": "Huawei smartphone",
+     "prompt": "Huawei smartphone",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Infinix",
+   "products": [
+    {
+     "title": "Infinix smartphone",
+     "prompt": "Infinix smartphone",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Tecno",
+   "products": [
+    {
+     "title": "Tecno smartphone",
+     "prompt": "Tecno smartphone",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Google Pixel",
+   "products": [
+    {
+     "title": "Google Pixel smartphone",
+     "prompt": "Google Pixel smartphone",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "OnePlus",
+   "products": [
+    {
+     "title": "OnePlus smartphone",
+     "prompt": "OnePlus smartphone",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Nokia",
+   "products": [
+    {
+     "title": "Nokia smartphone",
+     "prompt": "Nokia smartphone",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Sony",
+   "products": [
+    {
+     "title": "Sony headphones",
+     "prompt": "Sony headphones",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Sony camera",
+     "prompt": "Sony camera",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Sony speaker",
+     "prompt": "Sony speaker",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Sony TV",
+     "prompt": "Sony TV",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Sony PlayStation 5",
+     "prompt": "Sony PlayStation 5",
+     "cat": "GAMING"
+    },
+    {
+     "title": "Sony PlayStation 4",
+     "prompt": "Sony PlayStation 4",
+     "cat": "GAMING"
+    },
+    {
+     "title": "Sony DualSense controller",
+     "prompt": "Sony DualSense controller",
+     "cat": "GAMING"
+    }
+   ]
+  },
+  {
+   "brand": "JBL",
+   "products": [
+    {
+     "title": "JBL speaker",
+     "prompt": "JBL speaker",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "JBL headphones",
+     "prompt": "JBL headphones",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "JBL earbuds",
+     "prompt": "JBL earbuds",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Marshall",
+   "products": [
+    {
+     "title": "Marshall speaker",
+     "prompt": "Marshall speaker",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Marshall headphones",
+     "prompt": "Marshall headphones",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Marshall amplifier",
+     "prompt": "Marshall amplifier",
+     "cat": "MUSIC"
+    }
+   ]
+  },
+  {
+   "brand": "Bose",
+   "products": [
+    {
+     "title": "Bose headphones",
+     "prompt": "Bose headphones",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Bose speaker",
+     "prompt": "Bose speaker",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Beats",
+   "products": [
+    {
+     "title": "Beats headphones",
+     "prompt": "Beats headphones",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Beats earbuds",
+     "prompt": "Beats earbuds",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Logitech",
+   "products": [
+    {
+     "title": "Logitech mouse",
+     "prompt": "Logitech mouse",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Logitech keyboard",
+     "prompt": "Logitech keyboard",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Logitech webcam",
+     "prompt": "Logitech webcam",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Logitech headset",
+     "prompt": "Logitech headset",
+     "cat": "GAMING"
+    }
+   ]
+  },
+  {
+   "brand": "Razer",
+   "products": [
+    {
+     "title": "Razer gaming mouse",
+     "prompt": "Razer gaming mouse",
+     "cat": "GAMING"
+    },
+    {
+     "title": "Razer gaming keyboard",
+     "prompt": "Razer gaming keyboard",
+     "cat": "GAMING"
+    },
+    {
+     "title": "Razer gaming headset",
+     "prompt": "Razer gaming headset",
+     "cat": "GAMING"
+    },
+    {
+     "title": "Razer laptop",
+     "prompt": "Razer laptop",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Asus",
+   "products": [
+    {
+     "title": "Asus laptop",
+     "prompt": "Asus laptop",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Asus monitor",
+     "prompt": "Asus monitor",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Acer",
+   "products": [
+    {
+     "title": "Acer laptop",
+     "prompt": "Acer laptop",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Acer monitor",
+     "prompt": "Acer monitor",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Lenovo",
+   "products": [
+    {
+     "title": "Lenovo laptop",
+     "prompt": "Lenovo laptop",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Lenovo monitor",
+     "prompt": "Lenovo monitor",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "HP",
+   "products": [
+    {
+     "title": "HP laptop",
+     "prompt": "HP laptop",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "HP monitor",
+     "prompt": "HP monitor",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "HP printer",
+     "prompt": "HP printer",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Dell",
+   "products": [
+    {
+     "title": "Dell laptop",
+     "prompt": "Dell laptop",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Dell monitor",
+     "prompt": "Dell monitor",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "MSI",
+   "products": [
+    {
+     "title": "MSI laptop",
+     "prompt": "MSI laptop",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "MSI monitor",
+     "prompt": "MSI monitor",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Epson",
+   "products": [
+    {
+     "title": "Epson printer",
+     "prompt": "Epson printer",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Epson projector",
+     "prompt": "Epson projector",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Canon",
+   "products": [
+    {
+     "title": "Canon DSLR camera",
+     "prompt": "Canon DSLR camera",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Canon mirrorless camera",
+     "prompt": "Canon mirrorless camera",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Canon printer",
+     "prompt": "Canon printer",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Canon camera lens",
+     "prompt": "Canon camera lens",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Nikon",
+   "products": [
+    {
+     "title": "Nikon DSLR camera",
+     "prompt": "Nikon DSLR camera",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Nikon camera lens",
+     "prompt": "Nikon camera lens",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Fujifilm",
+   "products": [
+    {
+     "title": "Fujifilm Instax camera",
+     "prompt": "Fujifilm Instax camera",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Fujifilm mirrorless camera",
+     "prompt": "Fujifilm mirrorless camera",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "GoPro",
+   "products": [
+    {
+     "title": "GoPro action camera",
+     "prompt": "GoPro action camera",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "DJI",
+   "products": [
+    {
+     "title": "DJI drone",
+     "prompt": "DJI drone",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "DJI gimbal",
+     "prompt": "DJI gimbal",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Anker",
+   "products": [
+    {
+     "title": "Anker power bank",
+     "prompt": "Anker power bank",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Anker charger",
+     "prompt": "Anker charger",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Amazon Kindle",
+   "products": [
+    {
+     "title": "Amazon Kindle e-reader",
+     "prompt": "Amazon Kindle e-reader",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Nintendo",
+   "products": [
+    {
+     "title": "Nintendo Switch",
+     "prompt": "Nintendo Switch",
+     "cat": "GAMING"
+    },
+    {
+     "title": "Nintendo Switch OLED",
+     "prompt": "Nintendo Switch OLED",
+     "cat": "GAMING"
+    },
+    {
+     "title": "Nintendo Joy-Con controllers",
+     "prompt": "Nintendo Joy-Con controllers",
+     "cat": "GAMING"
+    },
+    {
+     "title": "Nintendo 3DS",
+     "prompt": "Nintendo 3DS",
+     "cat": "GAMING"
+    },
+    {
+     "title": "Nintendo Switch game",
+     "prompt": "Nintendo Switch game",
+     "cat": "GAMING"
+    }
+   ]
+  },
+  {
+   "brand": "Xbox",
+   "products": [
+    {
+     "title": "Xbox Series X console",
+     "prompt": "Xbox Series X console",
+     "cat": "GAMING"
+    },
+    {
+     "title": "Xbox controller",
+     "prompt": "Xbox controller",
+     "cat": "GAMING"
+    }
+   ]
+  },
+  {
+   "brand": "Steam Deck",
+   "products": [
+    {
+     "title": "Steam Deck handheld",
+     "prompt": "Steam Deck handheld",
+     "cat": "GAMING"
+    }
+   ]
+  },
+  {
+   "brand": "Dyson",
+   "products": [
+    {
+     "title": "Dyson vacuum cleaner",
+     "prompt": "Dyson vacuum cleaner",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Dyson hair dryer",
+     "prompt": "Dyson hair dryer",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Dyson Airwrap",
+     "prompt": "Dyson Airwrap",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Dyson fan",
+     "prompt": "Dyson fan",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Philips",
+   "products": [
+    {
+     "title": "Philips air fryer",
+     "prompt": "Philips air fryer",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Philips electric shaver",
+     "prompt": "Philips electric shaver",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Philips iron",
+     "prompt": "Philips iron",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Philips blender",
+     "prompt": "Philips blender",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Panasonic",
+   "products": [
+    {
+     "title": "Panasonic microwave",
+     "prompt": "Panasonic microwave",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Panasonic rice cooker",
+     "prompt": "Panasonic rice cooker",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Panasonic hair dryer",
+     "prompt": "Panasonic hair dryer",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Sharp",
+   "products": [
+    {
+     "title": "Sharp TV",
+     "prompt": "Sharp TV",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Sharp microwave",
+     "prompt": "Sharp microwave",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "LG",
+   "products": [
+    {
+     "title": "LG TV",
+     "prompt": "LG TV",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "LG refrigerator",
+     "prompt": "LG refrigerator",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "LG monitor",
+     "prompt": "LG monitor",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "TCL",
+   "products": [
+    {
+     "title": "TCL smart TV",
+     "prompt": "TCL smart TV",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Hanabishi",
+   "products": [
+    {
+     "title": "Hanabishi electric fan",
+     "prompt": "Hanabishi electric fan",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Hanabishi rice cooker",
+     "prompt": "Hanabishi rice cooker",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Kyowa",
+   "products": [
+    {
+     "title": "Kyowa rice cooker",
+     "prompt": "Kyowa rice cooker",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Kyowa electric kettle",
+     "prompt": "Kyowa electric kettle",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Imarflex",
+   "products": [
+    {
+     "title": "Imarflex rice cooker",
+     "prompt": "Imarflex rice cooker",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Imarflex induction cooker",
+     "prompt": "Imarflex induction cooker",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Asahi",
+   "products": [
+    {
+     "title": "Asahi electric fan",
+     "prompt": "Asahi electric fan",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Union",
+   "products": [
+    {
+     "title": "Union electric fan",
+     "prompt": "Union electric fan",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Midea",
+   "products": [
+    {
+     "title": "Midea air conditioner",
+     "prompt": "Midea air conditioner",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Midea refrigerator",
+     "prompt": "Midea refrigerator",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Electrolux",
+   "products": [
+    {
+     "title": "Electrolux washing machine",
+     "prompt": "Electrolux washing machine",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Electrolux vacuum cleaner",
+     "prompt": "Electrolux vacuum cleaner",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Tefal",
+   "products": [
+    {
+     "title": "Tefal frying pan",
+     "prompt": "Tefal frying pan",
+     "cat": "OTHER"
+    },
+    {
+     "title": "Tefal iron",
+     "prompt": "Tefal iron",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Oster",
+   "products": [
+    {
+     "title": "Oster blender",
+     "prompt": "Oster blender",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Kitchenaid",
+   "products": [
+    {
+     "title": "Kitchenaid stand mixer",
+     "prompt": "Kitchenaid stand mixer",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Nespresso",
+   "products": [
+    {
+     "title": "Nespresso coffee machine",
+     "prompt": "Nespresso coffee machine",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Breville",
+   "products": [
+    {
+     "title": "Breville espresso machine",
+     "prompt": "Breville espresso machine",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Nike",
+   "products": [
+    {
+     "title": "Nike sneakers",
+     "prompt": "Nike sneakers",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Nike Air Force 1 sneakers",
+     "prompt": "Nike Air Force 1 sneakers",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Nike Air Jordan sneakers",
+     "prompt": "Nike Air Jordan sneakers",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Nike running shoes",
+     "prompt": "Nike running shoes",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Nike t-shirt",
+     "prompt": "Nike t-shirt",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Nike hoodie",
+     "prompt": "Nike hoodie",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Nike jacket",
+     "prompt": "Nike jacket",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Nike cap",
+     "prompt": "Nike cap",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Nike backpack",
+     "prompt": "Nike backpack",
+     "cat": "BAGS"
+    },
+    {
+     "title": "Nike slides",
+     "prompt": "Nike slides",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Adidas",
+   "products": [
+    {
+     "title": "Adidas sneakers",
+     "prompt": "Adidas sneakers",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Adidas Samba sneakers",
+     "prompt": "Adidas Samba sneakers",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Adidas Superstar sneakers",
+     "prompt": "Adidas Superstar sneakers",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Adidas running shoes",
+     "prompt": "Adidas running shoes",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Adidas track jacket",
+     "prompt": "Adidas track jacket",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Adidas t-shirt",
+     "prompt": "Adidas t-shirt",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Adidas slides",
+     "prompt": "Adidas slides",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Adidas backpack",
+     "prompt": "Adidas backpack",
+     "cat": "BAGS"
+    }
+   ]
+  },
+  {
+   "brand": "Puma",
+   "products": [
+    {
+     "title": "Puma sneakers",
+     "prompt": "Puma sneakers",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Puma t-shirt",
+     "prompt": "Puma t-shirt",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "New Balance",
+   "products": [
+    {
+     "title": "New Balance sneakers",
+     "prompt": "New Balance sneakers",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Converse",
+   "products": [
+    {
+     "title": "Converse Chuck Taylor sneakers",
+     "prompt": "Converse Chuck Taylor sneakers",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Converse high-top sneakers",
+     "prompt": "Converse high-top sneakers",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Vans",
+   "products": [
+    {
+     "title": "Vans Old Skool sneakers",
+     "prompt": "Vans Old Skool sneakers",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Vans slip-on shoes",
+     "prompt": "Vans slip-on shoes",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Crocs",
+   "products": [
+    {
+     "title": "Crocs clogs",
+     "prompt": "Crocs clogs",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Skechers",
+   "products": [
+    {
+     "title": "Skechers sneakers",
+     "prompt": "Skechers sneakers",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Onitsuka Tiger",
+   "products": [
+    {
+     "title": "Onitsuka Tiger sneakers",
+     "prompt": "Onitsuka Tiger sneakers",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Asics",
+   "products": [
+    {
+     "title": "Asics running shoes",
+     "prompt": "Asics running shoes",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Under Armour",
+   "products": [
+    {
+     "title": "Under Armour shirt",
+     "prompt": "Under Armour shirt",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Under Armour shoes",
+     "prompt": "Under Armour shoes",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Uniqlo",
+   "products": [
+    {
+     "title": "Uniqlo jacket",
+     "prompt": "Uniqlo jacket",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Uniqlo t-shirt",
+     "prompt": "Uniqlo t-shirt",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Levi's",
+   "products": [
+    {
+     "title": "Levi's jeans",
+     "prompt": "Levi's jeans",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Levi's denim jacket",
+     "prompt": "Levi's denim jacket",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Zara",
+   "products": [
+    {
+     "title": "Zara dress",
+     "prompt": "Zara dress",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "Zara blazer",
+     "prompt": "Zara blazer",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "H&M",
+   "products": [
+    {
+     "title": "H&M t-shirt",
+     "prompt": "H&M t-shirt",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "The North Face",
+   "products": [
+    {
+     "title": "The North Face jacket",
+     "prompt": "The North Face jacket",
+     "cat": "CLOTHING"
+    },
+    {
+     "title": "The North Face backpack",
+     "prompt": "The North Face backpack",
+     "cat": "BAGS"
+    }
+   ]
+  },
+  {
+   "brand": "Champion",
+   "products": [
+    {
+     "title": "Champion hoodie",
+     "prompt": "Champion hoodie",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Havaianas",
+   "products": [
+    {
+     "title": "Havaianas flip-flops",
+     "prompt": "Havaianas flip-flops",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Dr. Martens",
+   "products": [
+    {
+     "title": "Dr. Martens boots",
+     "prompt": "Dr. Martens boots",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Birkenstock",
+   "products": [
+    {
+     "title": "Birkenstock sandals",
+     "prompt": "Birkenstock sandals",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Timberland",
+   "products": [
+    {
+     "title": "Timberland boots",
+     "prompt": "Timberland boots",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Jansport",
+   "products": [
+    {
+     "title": "Jansport backpack",
+     "prompt": "Jansport backpack",
+     "cat": "BAGS"
+    }
+   ]
+  },
+  {
+   "brand": "Herschel",
+   "products": [
+    {
+     "title": "Herschel backpack",
+     "prompt": "Herschel backpack",
+     "cat": "BAGS"
+    }
+   ]
+  },
+  {
+   "brand": "Fjallraven Kanken",
+   "products": [
+    {
+     "title": "Fjallraven Kanken backpack",
+     "prompt": "Fjallraven Kanken backpack",
+     "cat": "BAGS"
+    }
+   ]
+  },
+  {
+   "brand": "Coach",
+   "products": [
+    {
+     "title": "Coach handbag",
+     "prompt": "Coach handbag",
+     "cat": "BAGS"
+    },
+    {
+     "title": "Coach wallet",
+     "prompt": "Coach wallet",
+     "cat": "BAGS"
+    }
+   ]
+  },
+  {
+   "brand": "Michael Kors",
+   "products": [
+    {
+     "title": "Michael Kors handbag",
+     "prompt": "Michael Kors handbag",
+     "cat": "BAGS"
+    },
+    {
+     "title": "Michael Kors watch",
+     "prompt": "Michael Kors watch",
+     "cat": "ACCESSORIES"
+    }
+   ]
+  },
+  {
+   "brand": "Kate Spade",
+   "products": [
+    {
+     "title": "Kate Spade handbag",
+     "prompt": "Kate Spade handbag",
+     "cat": "BAGS"
+    }
+   ]
+  },
+  {
+   "brand": "Louis Vuitton",
+   "products": [
+    {
+     "title": "Louis Vuitton bag",
+     "prompt": "Louis Vuitton bag",
+     "cat": "BAGS"
+    },
+    {
+     "title": "Louis Vuitton wallet",
+     "prompt": "Louis Vuitton wallet",
+     "cat": "BAGS"
+    }
+   ]
+  },
+  {
+   "brand": "Gucci",
+   "products": [
+    {
+     "title": "Gucci bag",
+     "prompt": "Gucci bag",
+     "cat": "BAGS"
+    },
+    {
+     "title": "Gucci belt",
+     "prompt": "Gucci belt",
+     "cat": "ACCESSORIES"
+    }
+   ]
+  },
+  {
+   "brand": "Charles & Keith",
+   "products": [
+    {
+     "title": "Charles & Keith handbag",
+     "prompt": "Charles & Keith handbag",
+     "cat": "BAGS"
+    }
+   ]
+  },
+  {
+   "brand": "Longchamp",
+   "products": [
+    {
+     "title": "Longchamp Le Pliage tote",
+     "prompt": "Longchamp Le Pliage tote",
+     "cat": "BAGS"
+    }
+   ]
+  },
+  {
+   "brand": "Samsonite",
+   "products": [
+    {
+     "title": "Samsonite suitcase",
+     "prompt": "Samsonite suitcase",
+     "cat": "BAGS"
+    }
+   ]
+  },
+  {
+   "brand": "Anello",
+   "products": [
+    {
+     "title": "Anello backpack",
+     "prompt": "Anello backpack",
+     "cat": "BAGS"
+    }
+   ]
+  },
+  {
+   "brand": "Casio",
+   "products": [
+    {
+     "title": "Casio watch",
+     "prompt": "Casio watch",
+     "cat": "ACCESSORIES"
+    },
+    {
+     "title": "Casio G-Shock watch",
+     "prompt": "Casio G-Shock watch",
+     "cat": "ACCESSORIES"
+    },
+    {
+     "title": "Casio calculator",
+     "prompt": "Casio calculator",
+     "cat": "ELECTRONICS"
+    },
+    {
+     "title": "Casio digital piano",
+     "prompt": "Casio digital piano",
+     "cat": "MUSIC"
+    }
+   ]
+  },
+  {
+   "brand": "Seiko",
+   "products": [
+    {
+     "title": "Seiko watch",
+     "prompt": "Seiko watch",
+     "cat": "ACCESSORIES"
+    }
+   ]
+  },
+  {
+   "brand": "Fossil",
+   "products": [
+    {
+     "title": "Fossil watch",
+     "prompt": "Fossil watch",
+     "cat": "ACCESSORIES"
+    }
+   ]
+  },
+  {
+   "brand": "Rolex",
+   "products": [
+    {
+     "title": "Rolex watch",
+     "prompt": "Rolex watch",
+     "cat": "ACCESSORIES"
+    }
+   ]
+  },
+  {
+   "brand": "Daniel Wellington",
+   "products": [
+    {
+     "title": "Daniel Wellington watch",
+     "prompt": "Daniel Wellington watch",
+     "cat": "ACCESSORIES"
+    }
+   ]
+  },
+  {
+   "brand": "Garmin",
+   "products": [
+    {
+     "title": "Garmin sports watch",
+     "prompt": "Garmin sports watch",
+     "cat": "ACCESSORIES"
+    }
+   ]
+  },
+  {
+   "brand": "Ray-Ban",
+   "products": [
+    {
+     "title": "Ray-Ban sunglasses",
+     "prompt": "Ray-Ban sunglasses",
+     "cat": "ACCESSORIES"
+    }
+   ]
+  },
+  {
+   "brand": "Oakley",
+   "products": [
+    {
+     "title": "Oakley sunglasses",
+     "prompt": "Oakley sunglasses",
+     "cat": "ACCESSORIES"
+    }
+   ]
+  },
+  {
+   "brand": "Pandora",
+   "products": [
+    {
+     "title": "Pandora charm bracelet",
+     "prompt": "Pandora charm bracelet",
+     "cat": "ACCESSORIES"
+    }
+   ]
+  },
+  {
+   "brand": "Swarovski",
+   "products": [
+    {
+     "title": "Swarovski necklace",
+     "prompt": "Swarovski necklace",
+     "cat": "ACCESSORIES"
+    }
+   ]
+  },
+  {
+   "brand": "LEGO",
+   "products": [
+    {
+     "title": "LEGO set",
+     "prompt": "LEGO set",
+     "cat": "TOYS"
+    },
+    {
+     "title": "LEGO Technic set",
+     "prompt": "LEGO Technic set",
+     "cat": "TOYS"
+    },
+    {
+     "title": "LEGO Star Wars set",
+     "prompt": "LEGO Star Wars set",
+     "cat": "TOYS"
+    },
+    {
+     "title": "LEGO minifigures",
+     "prompt": "LEGO minifigures",
+     "cat": "COLLECTIBLES"
+    }
+   ]
+  },
+  {
+   "brand": "Hot Wheels",
+   "products": [
+    {
+     "title": "Hot Wheels cars",
+     "prompt": "Hot Wheels cars",
+     "cat": "COLLECTIBLES"
+    },
+    {
+     "title": "Hot Wheels track set",
+     "prompt": "Hot Wheels track set",
+     "cat": "TOYS"
+    }
+   ]
+  },
+  {
+   "brand": "Barbie",
+   "products": [
+    {
+     "title": "Barbie doll",
+     "prompt": "Barbie doll",
+     "cat": "TOYS"
+    }
+   ]
+  },
+  {
+   "brand": "Funko Pop",
+   "products": [
+    {
+     "title": "Funko Pop vinyl figure",
+     "prompt": "Funko Pop vinyl figure",
+     "cat": "COLLECTIBLES"
+    }
+   ]
+  },
+  {
+   "brand": "Pokemon",
+   "products": [
+    {
+     "title": "Pokemon trading cards",
+     "prompt": "Pokemon trading cards",
+     "cat": "COLLECTIBLES"
+    },
+    {
+     "title": "Pokemon plush",
+     "prompt": "Pokemon plush",
+     "cat": "TOYS"
+    }
+   ]
+  },
+  {
+   "brand": "Nerf",
+   "products": [
+    {
+     "title": "Nerf blaster",
+     "prompt": "Nerf blaster",
+     "cat": "TOYS"
+    }
+   ]
+  },
+  {
+   "brand": "Sylvanian Families",
+   "products": [
+    {
+     "title": "Sylvanian Families set",
+     "prompt": "Sylvanian Families set",
+     "cat": "TOYS"
+    }
+   ]
+  },
+  {
+   "brand": "Bandai",
+   "products": [
+    {
+     "title": "Bandai Gundam model kit",
+     "prompt": "Bandai Gundam model kit",
+     "cat": "COLLECTIBLES"
+    }
+   ]
+  },
+  {
+   "brand": "Tamiya",
+   "products": [
+    {
+     "title": "Tamiya mini 4WD car",
+     "prompt": "Tamiya mini 4WD car",
+     "cat": "TOYS"
+    }
+   ]
+  },
+  {
+   "brand": "Monopoly",
+   "products": [
+    {
+     "title": "Monopoly board game",
+     "prompt": "Monopoly board game",
+     "cat": "GAMING"
+    }
+   ]
+  },
+  {
+   "brand": "Uno",
+   "products": [
+    {
+     "title": "Uno card game",
+     "prompt": "Uno card game",
+     "cat": "GAMING"
+    }
+   ]
+  },
+  {
+   "brand": "Jollibee",
+   "products": [
+    {
+     "title": "Jollibee meal",
+     "prompt": "Jollibee meal",
+     "cat": "FOOD"
+    },
+    {
+     "title": "Jollibee toy",
+     "prompt": "Jollibee toy",
+     "cat": "TOYS"
+    }
+   ]
+  },
+  {
+   "brand": "Hello Kitty",
+   "products": [
+    {
+     "title": "Hello Kitty plush",
+     "prompt": "Hello Kitty plush",
+     "cat": "TOYS"
+    },
+    {
+     "title": "Hello Kitty collectible",
+     "prompt": "Hello Kitty collectible",
+     "cat": "COLLECTIBLES"
+    }
+   ]
+  },
+  {
+   "brand": "Makita",
+   "products": [
+    {
+     "title": "Makita cordless drill",
+     "prompt": "Makita cordless drill",
+     "cat": "TOOLS"
+    },
+    {
+     "title": "Makita angle grinder",
+     "prompt": "Makita angle grinder",
+     "cat": "TOOLS"
+    }
+   ]
+  },
+  {
+   "brand": "Bosch",
+   "products": [
+    {
+     "title": "Bosch drill",
+     "prompt": "Bosch drill",
+     "cat": "TOOLS"
+    },
+    {
+     "title": "Bosch power tool",
+     "prompt": "Bosch power tool",
+     "cat": "TOOLS"
+    }
+   ]
+  },
+  {
+   "brand": "DeWalt",
+   "products": [
+    {
+     "title": "DeWalt drill",
+     "prompt": "DeWalt drill",
+     "cat": "TOOLS"
+    },
+    {
+     "title": "DeWalt power tool",
+     "prompt": "DeWalt power tool",
+     "cat": "TOOLS"
+    }
+   ]
+  },
+  {
+   "brand": "Black+Decker",
+   "products": [
+    {
+     "title": "Black+Decker drill",
+     "prompt": "Black+Decker drill",
+     "cat": "TOOLS"
+    }
+   ]
+  },
+  {
+   "brand": "Milwaukee",
+   "products": [
+    {
+     "title": "Milwaukee power tool",
+     "prompt": "Milwaukee power tool",
+     "cat": "TOOLS"
+    }
+   ]
+  },
+  {
+   "brand": "Singer",
+   "products": [
+    {
+     "title": "Singer sewing machine",
+     "prompt": "Singer sewing machine",
+     "cat": "TOOLS"
+    }
+   ]
+  },
+  {
+   "brand": "Brother",
+   "products": [
+    {
+     "title": "Brother sewing machine",
+     "prompt": "Brother sewing machine",
+     "cat": "TOOLS"
+    },
+    {
+     "title": "Brother printer",
+     "prompt": "Brother printer",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Yamaha",
+   "products": [
+    {
+     "title": "Yamaha acoustic guitar",
+     "prompt": "Yamaha acoustic guitar",
+     "cat": "MUSIC"
+    },
+    {
+     "title": "Yamaha keyboard piano",
+     "prompt": "Yamaha keyboard piano",
+     "cat": "MUSIC"
+    },
+    {
+     "title": "Yamaha motorcycle helmet",
+     "prompt": "Yamaha motorcycle helmet",
+     "cat": "SPORTS"
+    }
+   ]
+  },
+  {
+   "brand": "Fender",
+   "products": [
+    {
+     "title": "Fender electric guitar",
+     "prompt": "Fender electric guitar",
+     "cat": "MUSIC"
+    },
+    {
+     "title": "Fender guitar amplifier",
+     "prompt": "Fender guitar amplifier",
+     "cat": "MUSIC"
+    }
+   ]
+  },
+  {
+   "brand": "Gibson",
+   "products": [
+    {
+     "title": "Gibson electric guitar",
+     "prompt": "Gibson electric guitar",
+     "cat": "MUSIC"
+    }
+   ]
+  },
+  {
+   "brand": "Ibanez",
+   "products": [
+    {
+     "title": "Ibanez guitar",
+     "prompt": "Ibanez guitar",
+     "cat": "MUSIC"
+    }
+   ]
+  },
+  {
+   "brand": "Roland",
+   "products": [
+    {
+     "title": "Roland electronic drums",
+     "prompt": "Roland electronic drums",
+     "cat": "MUSIC"
+    },
+    {
+     "title": "Roland keyboard",
+     "prompt": "Roland keyboard",
+     "cat": "MUSIC"
+    }
+   ]
+  },
+  {
+   "brand": "Kala",
+   "products": [
+    {
+     "title": "Kala ukulele",
+     "prompt": "Kala ukulele",
+     "cat": "MUSIC"
+    }
+   ]
+  },
+  {
+   "brand": "Audio-Technica",
+   "products": [
+    {
+     "title": "Audio-Technica turntable",
+     "prompt": "Audio-Technica turntable",
+     "cat": "MUSIC"
+    },
+    {
+     "title": "Audio-Technica headphones",
+     "prompt": "Audio-Technica headphones",
+     "cat": "ELECTRONICS"
+    }
+   ]
+  },
+  {
+   "brand": "Shimano",
+   "products": [
+    {
+     "title": "Shimano bike parts",
+     "prompt": "Shimano bike parts",
+     "cat": "BIKES"
+    },
+    {
+     "title": "Shimano fishing reel",
+     "prompt": "Shimano fishing reel",
+     "cat": "SPORTS"
+    }
+   ]
+  },
+  {
+   "brand": "Trek",
+   "products": [
+    {
+     "title": "Trek bicycle",
+     "prompt": "Trek bicycle",
+     "cat": "BIKES"
+    }
+   ]
+  },
+  {
+   "brand": "Giant",
+   "products": [
+    {
+     "title": "Giant bicycle",
+     "prompt": "Giant bicycle",
+     "cat": "BIKES"
+    }
+   ]
+  },
+  {
+   "brand": "Specialized",
+   "products": [
+    {
+     "title": "Specialized bicycle",
+     "prompt": "Specialized bicycle",
+     "cat": "BIKES"
+    }
+   ]
+  },
+  {
+   "brand": "Brompton",
+   "products": [
+    {
+     "title": "Brompton folding bike",
+     "prompt": "Brompton folding bike",
+     "cat": "BIKES"
+    }
+   ]
+  },
+  {
+   "brand": "Segway",
+   "products": [
+    {
+     "title": "Segway electric scooter",
+     "prompt": "Segway electric scooter",
+     "cat": "BIKES"
+    }
+   ]
+  },
+  {
+   "brand": "Wilson",
+   "products": [
+    {
+     "title": "Wilson basketball",
+     "prompt": "Wilson basketball",
+     "cat": "SPORTS"
+    },
+    {
+     "title": "Wilson tennis racket",
+     "prompt": "Wilson tennis racket",
+     "cat": "SPORTS"
+    },
+    {
+     "title": "Wilson volleyball",
+     "prompt": "Wilson volleyball",
+     "cat": "SPORTS"
+    }
+   ]
+  },
+  {
+   "brand": "Spalding",
+   "products": [
+    {
+     "title": "Spalding basketball",
+     "prompt": "Spalding basketball",
+     "cat": "SPORTS"
+    }
+   ]
+  },
+  {
+   "brand": "Molten",
+   "products": [
+    {
+     "title": "Molten basketball",
+     "prompt": "Molten basketball",
+     "cat": "SPORTS"
+    },
+    {
+     "title": "Molten volleyball",
+     "prompt": "Molten volleyball",
+     "cat": "SPORTS"
+    }
+   ]
+  },
+  {
+   "brand": "Mikasa",
+   "products": [
+    {
+     "title": "Mikasa volleyball",
+     "prompt": "Mikasa volleyball",
+     "cat": "SPORTS"
+    }
+   ]
+  },
+  {
+   "brand": "Yonex",
+   "products": [
+    {
+     "title": "Yonex badminton racket",
+     "prompt": "Yonex badminton racket",
+     "cat": "SPORTS"
+    },
+    {
+     "title": "Yonex shuttlecocks",
+     "prompt": "Yonex shuttlecocks",
+     "cat": "SPORTS"
+    }
+   ]
+  },
+  {
+   "brand": "Victor",
+   "products": [
+    {
+     "title": "Victor badminton racket",
+     "prompt": "Victor badminton racket",
+     "cat": "SPORTS"
+    }
+   ]
+  },
+  {
+   "brand": "Li-Ning",
+   "products": [
+    {
+     "title": "Li-Ning badminton racket",
+     "prompt": "Li-Ning badminton racket",
+     "cat": "SPORTS"
+    }
+   ]
+  },
+  {
+   "brand": "Coleman",
+   "products": [
+    {
+     "title": "Coleman camping tent",
+     "prompt": "Coleman camping tent",
+     "cat": "SPORTS"
+    },
+    {
+     "title": "Coleman cooler",
+     "prompt": "Coleman cooler",
+     "cat": "SPORTS"
+    }
+   ]
+  },
+  {
+   "brand": "Speedo",
+   "products": [
+    {
+     "title": "Speedo swimming goggles",
+     "prompt": "Speedo swimming goggles",
+     "cat": "SPORTS"
+    }
+   ]
+  },
+  {
+   "brand": "Everlast",
+   "products": [
+    {
+     "title": "Everlast boxing gloves",
+     "prompt": "Everlast boxing gloves",
+     "cat": "SPORTS"
+    }
+   ]
+  },
+  {
+   "brand": "Maybelline",
+   "products": [
+    {
+     "title": "Maybelline mascara",
+     "prompt": "Maybelline mascara",
+     "cat": "BEAUTY"
+    },
+    {
+     "title": "Maybelline makeup",
+     "prompt": "Maybelline makeup",
+     "cat": "BEAUTY"
+    }
+   ]
+  },
+  {
+   "brand": "MAC",
+   "products": [
+    {
+     "title": "MAC lipstick",
+     "prompt": "MAC lipstick",
+     "cat": "BEAUTY"
+    }
+   ]
+  },
+  {
+   "brand": "L'Oreal",
+   "products": [
+    {
+     "title": "L'Oreal makeup",
+     "prompt": "L'Oreal makeup",
+     "cat": "BEAUTY"
+    },
+    {
+     "title": "L'Oreal shampoo",
+     "prompt": "L'Oreal shampoo",
+     "cat": "BEAUTY"
+    }
+   ]
+  },
+  {
+   "brand": "Nivea",
+   "products": [
+    {
+     "title": "Nivea lotion",
+     "prompt": "Nivea lotion",
+     "cat": "BEAUTY"
+    }
+   ]
+  },
+  {
+   "brand": "Cetaphil",
+   "products": [
+    {
+     "title": "Cetaphil cleanser",
+     "prompt": "Cetaphil cleanser",
+     "cat": "BEAUTY"
+    },
+    {
+     "title": "Cetaphil lotion",
+     "prompt": "Cetaphil lotion",
+     "cat": "BEAUTY"
+    }
+   ]
+  },
+  {
+   "brand": "The Ordinary",
+   "products": [
+    {
+     "title": "The Ordinary serum",
+     "prompt": "The Ordinary serum",
+     "cat": "BEAUTY"
+    }
+   ]
+  },
+  {
+   "brand": "Bath & Body Works",
+   "products": [
+    {
+     "title": "Bath & Body Works body mist",
+     "prompt": "Bath & Body Works body mist",
+     "cat": "BEAUTY"
+    },
+    {
+     "title": "Bath & Body Works candle",
+     "prompt": "Bath & Body Works candle",
+     "cat": "OTHER"
+    }
+   ]
+  },
+  {
+   "brand": "Victoria's Secret",
+   "products": [
+    {
+     "title": "Victoria's Secret body mist",
+     "prompt": "Victoria's Secret body mist",
+     "cat": "BEAUTY"
+    }
+   ]
+  },
+  {
+   "brand": "Chanel",
+   "products": [
+    {
+     "title": "Chanel perfume",
+     "prompt": "Chanel perfume",
+     "cat": "BEAUTY"
+    },
+    {
+     "title": "Chanel bag",
+     "prompt": "Chanel bag",
+     "cat": "BAGS"
+    }
+   ]
+  },
+  {
+   "brand": "Dior",
+   "products": [
+    {
+     "title": "Dior perfume",
+     "prompt": "Dior perfume",
+     "cat": "BEAUTY"
+    },
+    {
+     "title": "Dior lipstick",
+     "prompt": "Dior lipstick",
+     "cat": "BEAUTY"
+    }
+   ]
+  },
+  {
+   "brand": "Calvin Klein",
+   "products": [
+    {
+     "title": "Calvin Klein perfume",
+     "prompt": "Calvin Klein perfume",
+     "cat": "BEAUTY"
+    },
+    {
+     "title": "Calvin Klein underwear",
+     "prompt": "Calvin Klein underwear",
+     "cat": "CLOTHING"
+    }
+   ]
+  },
+  {
+   "brand": "Happy Skin",
+   "products": [
+    {
+     "title": "Happy Skin makeup",
+     "prompt": "Happy Skin makeup",
+     "cat": "BEAUTY"
+    }
+   ]
+  },
+  {
+   "brand": "Sunnies Face",
+   "products": [
+    {
+     "title": "Sunnies Face makeup",
+     "prompt": "Sunnies Face makeup",
+     "cat": "BEAUTY"
+    }
+   ]
+  },
+  {
+   "brand": "Innisfree",
+   "products": [
+    {
+     "title": "Innisfree skincare",
+     "prompt": "Innisfree skincare",
+     "cat": "BEAUTY"
+    }
+   ]
+  },
+  {
+   "brand": "COSRX",
+   "products": [
+    {
+     "title": "COSRX skincare",
+     "prompt": "COSRX skincare",
+     "cat": "BEAUTY"
+    }
+   ]
+  },
+  {
+   "brand": "bibigo",
+   "products": [
+    {
+     "title": "bibigo seaweed snacks",
+     "prompt": "bibigo seaweed snacks",
+     "cat": "FOOD"
+    },
+    {
+     "title": "bibigo dumplings",
+     "prompt": "bibigo dumplings",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Nissin",
+   "products": [
+    {
+     "title": "Nissin cup noodles",
+     "prompt": "Nissin cup noodles",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Lucky Me",
+   "products": [
+    {
+     "title": "Lucky Me instant noodles",
+     "prompt": "Lucky Me instant noodles",
+     "cat": "FOOD"
+    },
+    {
+     "title": "Lucky Me pancit canton",
+     "prompt": "Lucky Me pancit canton",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Oishi",
+   "products": [
+    {
+     "title": "Oishi snacks",
+     "prompt": "Oishi snacks",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Jack 'n Jill",
+   "products": [
+    {
+     "title": "Jack 'n Jill snacks",
+     "prompt": "Jack 'n Jill snacks",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Nestle",
+   "products": [
+    {
+     "title": "Nestle chocolate",
+     "prompt": "Nestle chocolate",
+     "cat": "FOOD"
+    },
+    {
+     "title": "Nestle coffee",
+     "prompt": "Nestle coffee",
+     "cat": "FOOD"
+    },
+    {
+     "title": "Nestle milk",
+     "prompt": "Nestle milk",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Coca-Cola",
+   "products": [
+    {
+     "title": "Coca-Cola soft drinks",
+     "prompt": "Coca-Cola soft drinks",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Pepsi",
+   "products": [
+    {
+     "title": "Pepsi soft drinks",
+     "prompt": "Pepsi soft drinks",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Tropicana",
+   "products": [
+    {
+     "title": "Tropicana juice",
+     "prompt": "Tropicana juice",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Oatly",
+   "products": [
+    {
+     "title": "Oatly oat milk",
+     "prompt": "Oatly oat milk",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Alpro",
+   "products": [
+    {
+     "title": "Alpro soy milk",
+     "prompt": "Alpro soy milk",
+     "cat": "FOOD"
+    },
+    {
+     "title": "Alpro yogurt",
+     "prompt": "Alpro yogurt",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Arla",
+   "products": [
+    {
+     "title": "Arla milk",
+     "prompt": "Arla milk",
+     "cat": "FOOD"
+    },
+    {
+     "title": "Arla yogurt",
+     "prompt": "Arla yogurt",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Kitkat",
+   "products": [
+    {
+     "title": "Kitkat chocolate",
+     "prompt": "Kitkat chocolate",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Hershey's",
+   "products": [
+    {
+     "title": "Hershey's chocolate",
+     "prompt": "Hershey's chocolate",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Pringles",
+   "products": [
+    {
+     "title": "Pringles chips",
+     "prompt": "Pringles chips",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Oreo",
+   "products": [
+    {
+     "title": "Oreo cookies",
+     "prompt": "Oreo cookies",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Krispy Kreme",
+   "products": [
+    {
+     "title": "Krispy Kreme donuts",
+     "prompt": "Krispy Kreme donuts",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Goldilocks",
+   "products": [
+    {
+     "title": "Goldilocks cake",
+     "prompt": "Goldilocks cake",
+     "cat": "FOOD"
+    },
+    {
+     "title": "Goldilocks polvoron",
+     "prompt": "Goldilocks polvoron",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Red Ribbon",
+   "products": [
+    {
+     "title": "Red Ribbon cake",
+     "prompt": "Red Ribbon cake",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "McDonald's",
+   "products": [
+    {
+     "title": "McDonald's meal",
+     "prompt": "McDonald's meal",
+     "cat": "FOOD"
+    }
+   ]
+  },
+  {
+   "brand": "Pedigree",
+   "products": [
+    {
+     "title": "Pedigree dog food",
+     "prompt": "Pedigree dog food",
+     "cat": "PETS"
+    }
+   ]
+  },
+  {
+   "brand": "Whiskas",
+   "products": [
+    {
+     "title": "Whiskas cat food",
+     "prompt": "Whiskas cat food",
+     "cat": "PETS"
+    }
+   ]
+  },
+  {
+   "brand": "Royal Canin",
+   "products": [
+    {
+     "title": "Royal Canin pet food",
+     "prompt": "Royal Canin pet food",
+     "cat": "PETS"
+    }
+   ]
+  },
+  {
+   "brand": "Faber-Castell",
+   "products": [
+    {
+     "title": "Faber-Castell colored pencils",
+     "prompt": "Faber-Castell colored pencils",
+     "cat": "ART"
+    }
+   ]
+  },
+  {
+   "brand": "Crayola",
+   "products": [
+    {
+     "title": "Crayola crayons",
+     "prompt": "Crayola crayons",
+     "cat": "ART"
+    }
+   ]
+  },
+  {
+   "brand": "Prismacolor",
+   "products": [
+    {
+     "title": "Prismacolor colored pencils",
+     "prompt": "Prismacolor colored pencils",
+     "cat": "ART"
+    }
+   ]
+  },
+  {
+   "brand": "Winsor & Newton",
+   "products": [
+    {
+     "title": "Winsor & Newton paint set",
+     "prompt": "Winsor & Newton paint set",
+     "cat": "ART"
+    }
+   ]
+  },
+  {
+   "brand": "Sharpie",
+   "products": [
+    {
+     "title": "Sharpie markers",
+     "prompt": "Sharpie markers",
+     "cat": "ART"
+    }
+   ]
+  },
+  {
+   "brand": "Moleskine",
+   "products": [
+    {
+     "title": "Moleskine notebook",
+     "prompt": "Moleskine notebook",
+     "cat": "BOOKS"
+    }
+   ]
+  },
+  {
+   "brand": "Ikea",
+   "products": [
+    {
+     "title": "Ikea furniture",
+     "prompt": "Ikea furniture",
+     "cat": "FURNITURE"
+    },
+    {
+     "title": "Ikea storage box",
+     "prompt": "Ikea storage box",
+     "cat": "FURNITURE"
+    },
+    {
+     "title": "Ikea lamp",
+     "prompt": "Ikea lamp",
+     "cat": "FURNITURE"
+    }
+   ]
+  },
+  {
+   "brand": "Uratex",
+   "products": [
+    {
+     "title": "Uratex foam mattress",
+     "prompt": "Uratex foam mattress",
+     "cat": "FURNITURE"
+    },
+    {
+     "title": "Uratex monobloc chair",
+     "prompt": "Uratex monobloc chair",
+     "cat": "FURNITURE"
+    }
+   ]
+  },
+  {
+   "brand": "Mandaue Foam",
+   "products": [
+    {
+     "title": "Mandaue Foam sofa",
+     "prompt": "Mandaue Foam sofa",
+     "cat": "FURNITURE"
+    }
+   ]
+  }
+ ]
+}

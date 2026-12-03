@@ -595,6 +595,14 @@ export const deleteUserSchema = z.object({
 
 /** Shape only. The host allowlist is @/lib/safe-image-url — see the note there. */
 export const imageUrlSchema = z.object({ imageUrl: z.string().min(1).max(MAX_URL) })
+/**
+ * /api/ai/identify (3 Dec 2026): the lead photo, and optionally the listing's
+ * other photos, which only the condition guess reads. Two at most: each one
+ * costs the server a fetch and two model runs.
+ */
+export const identifySchema = imageUrlSchema.extend({
+  moreImageUrls: z.array(z.string().min(1).max(MAX_URL)).max(2).optional(),
+})
 
 // ── Helper ───────────────────────────────────────────────────────────────────
 

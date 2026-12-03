@@ -6,7 +6,7 @@ import { fetchAllowedImage, isAllowedImageUrl } from "@/lib/safe-image-url"
 import { enforceRateLimit } from "@/lib/rate-limit-config"
 import { imageUrlSchema, parseBody } from "@/lib/validation"
 import { BLOCK_CONFIDENCE, NOTE_CONFIDENCE, embedImage } from "@/lib/image-embedding"
-import { findSimilarPhotos } from "@/lib/photo-similarity"
+import { embedScreenshotCrops, findSimilarPhotos } from "@/lib/photo-similarity"
 import type { Prisma } from "@/generated/prisma/client"
 
 /** Every HASHED photo matching `where` -- the duplicate pool. Unhashed photos (hash NULL) are not in it. */
@@ -117,8 +117,9 @@ export async function POST(req: NextRequest) {
   // ── Stage 1A: dHash and the embedding of the new upload ───────────────────
   let hash: string
   let embedding: number[] | null = null
+  let buffer: Buffer
   try {
-    const buffer = await fetchAllowedImage(imageUrl)
+    buffer = await fetchAllowedImage(imageUrl)
     ;[hash, embedding] = await Promise.all([
       computeDHash(buffer),
       embedImage(buffer).catch((err) => {
@@ -160,7 +161,9 @@ export async function POST(req: NextRequest) {
   }
 
   // ── Stage 2: similarity on our own model ──────────────────────────────────
-  const matches = await findSimilarPhotos(embedding, session.user.id)
+  // A screenshot of another listing: also its crops (@/lib/screenshot-views).
+  const crops = await embedScreenshotCrops(buffer)
+  const matches = await findSimilarPhotos(embedding, session.user.id, undefined, crops)
   // A pixel-hash hit is the same picture, whatever the model says.
   let confidence = matches.other?.confidence ?? 0
   let matchedItemId = matches.other?.itemId
