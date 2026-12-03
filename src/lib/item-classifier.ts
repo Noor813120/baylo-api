@@ -51,7 +51,13 @@ type Ort = typeof import("onnxruntime-web")
 type Session = import("onnxruntime-web").InferenceSession
 /** The medicine check (1 Dec 2026), written by scripts/train-medicine.mjs. Optional: absent means no photo check. */
 const MEDICINE = path.join(process.cwd(), "models", "medicine-model.json")
-interface MedicineWeights { med_text: number[][]; neg_text: number[][]; threshold: number }
+interface MedicineWeights {
+  med_text: number[][]
+  neg_text: number[][]
+  threshold: number
+  /** 3 Dec 2026: a confident FOOD photo needs `extra` more to be blocked. Absent in older files. */
+  food_guard?: { min_food: number; extra: number }
+}
 
 /** The condition suggestion (2 Dec 2026), written by scripts/train-condition.ts. Optional: absent means no condition guess. */
 const CONDITION = path.join(process.cwd(), "models", "condition-model.json")
@@ -226,7 +232,13 @@ export async function classifyPhoto(image: Buffer): Promise<Classification | nul
     // Medicine prompts against allowed look-alikes; the medicine share of the softmax.
     const z = softmax([...m.med.med_text, ...m.med.neg_text].map((t) => 100 * dot(t, e)))
     const score = z.slice(0, m.med.med_text.length).reduce((a, b) => a + b, 0)
-    medicine = { score: Math.round(score * 100) / 100, blocked: score >= m.med.threshold }
+    // A pack of seaweed snacks scored just over the line while the category
+    // model was 81% sure it was food (3 Dec 2026). A confident food photo
+    // has to clear a higher line; real medicine read as food still scores far
+    // above it.
+    const g = m.med.food_guard
+    const line = m.med.threshold + (g && p[m.w.cats.indexOf("FOOD")] >= g.min_food ? g.extra : 0)
+    medicine = { score: Math.round(score * 100) / 100, blocked: score >= line }
   }
   let condition: Classification["condition"] = null
   if (m.cond) {
