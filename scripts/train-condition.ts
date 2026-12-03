@@ -78,8 +78,14 @@ const PROMPTS: Record<(typeof CONDS)[number], string[]> = {
 
 const WEIGHTS = [0, 0.2, 0.35, 0.5, 0.65, 0.8]
 const FEATURES = ["global", "global+tiles"] as const
-/** The guesses the app pre-fills should be right at least this often. */
-const TARGET_PRECISION = 0.75
+/**
+ * The guesses the app pre-fills should be right at least this often. Raised
+ * from 75% on 3 Dec 2026: after the label review the model is right ~79% of
+ * the time overall, so 75% let the lowest line (30%) through and pre-filled
+ * almost everything. The reviewed labels were also picked where the model
+ * disagreed, which flatters the score, so the line is kept strict.
+ */
+const TARGET_PRECISION = 0.85
 const LINES = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 1000) / 10 : 0)
 
