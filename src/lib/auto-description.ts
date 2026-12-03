@@ -5,17 +5,16 @@
  * The panel asked to "enhance the description for Standard Item". Before, a
  * blank description was saved as a copy of the title, so the listing page
  * said "Electric fan" twice. Now the server writes it from what the listing
- * already knows: the condition in plain words, the category, the bracket and
- * value, what comes with it, and what the owner wants back. A description
+ * already knows, in plain sentences: the condition, what comes with it and
+ * what the owner wants back. (Until 3 Dec 2026 it also wrote "Category: …",
+ * "Bracket N on Baylo (N leaves)" and "Swap at a Baylo Safe Hub."; the
+ * leaves value is never shown to other people, and the page shows the rest.) A description
  * of 20 characters or more is the owner's own and is kept exactly as typed;
  * a shorter one is kept after the title and the details follow it.
  *
  * Perishables are not touched: their page shows the amount and the closing
  * time instead, and they keep the old title fallback.
  */
-
-import { bracketOf } from "@/lib/brackets"
-import { categoryLabel } from "@/lib/v1/taxonomy"
 
 /** Under this many characters, the owner's text is a start, not a description. */
 export const SHORT_DESCRIPTION = 20
@@ -38,6 +37,9 @@ export interface DescriptionInput {
   wantedItems?: string | null
 }
 
+const joinAnd = (xs: string[]) =>
+  xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`
+
 const sentence = (s: string) => {
   const t = s.trim()
   return /[.!?]$/.test(t) ? t : `${t}.`
@@ -57,14 +59,13 @@ export function describeListing(input: DescriptionInput): string {
   lines.push(own ? `${sentence(input.title)} ${sentence(own)}` : sentence(input.title))
   const cond = CONDITION_LINE[input.condition]
   if (cond) lines.push(cond)
-  const facts = [`Category: ${categoryLabel(input.category)}.`]
-  if (input.valueLeaves != null && input.valueLeaves > 0) {
-    facts.push(`Bracket ${bracketOf(input.valueLeaves)} on Baylo (${input.valueLeaves.toLocaleString("en-US")} leaves).`)
-  }
-  lines.push(facts.join(" "))
-  if (input.included && input.included.length > 0) lines.push(`Comes with: ${input.included.join(", ")}.`)
-  const wants = input.wantedItems?.trim()
-  if (wants) lines.push(`Looking for: ${wants.replace(/[.\s]+$/, "")}.`)
-  lines.push("Swap at a Baylo Safe Hub.")
+  // The rest as plain sentences (3 Dec 2026, john): what comes with it and
+  // what the owner wants back. No "Category:" label, no bracket, never the
+  // leaves value (other people are never shown it), and no Safe Hub line:
+  // the page shows those itself.
+  const included = (input.included ?? []).map((x) => x.trim()).filter(Boolean)
+  if (included.length > 0) lines.push(`Comes with ${joinAnd(included)}.`)
+  const wants = input.wantedItems?.trim().replace(/[.\s]+$/, "")
+  if (wants) lines.push(`Open to ${wants} in exchange.`)
   return lines.join("\n")
 }
