@@ -13,8 +13,8 @@
 
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { autoCheckId, type IdTypeDb } from "../src/lib/id-auto-check"
-import { measureSharpness, readIdText } from "../src/lib/id-ocr"
+import type { IdTypeDb } from "../src/lib/id-auto-check"
+import { runIdAutoCheck } from "../src/lib/id-auto-verify"
 import { sanitizeImage } from "../src/lib/image-sanitize"
 
 interface Case { file: string; kind: string; expect: string; selectedType: IdTypeDb; typedNumber: string; accountName: string; accountDob: string | null }
@@ -28,13 +28,16 @@ async function main() {
   for (const c of cases.slice(0, limit)) {
     // Through the same metadata-stripping re-encode the route applies first.
     const buf = (await sanitizeImage(readFileSync(path.join(dir, c.file)))).buffer
-    const [sharpness, ocr] = await Promise.all([measureSharpness(buf), readIdText(buf)])
-    const r = autoCheckId({
-      text: ocr.text, ocrConfidence: ocr.confidence, sharpness,
+    // The same two-read path the route runs (@/lib/id-auto-verify).
+    const t0 = Date.now()
+    const run = await runIdAutoCheck(buf, {
       selectedType: c.selectedType, typedNumber: c.typedNumber, accountName: c.accountName,
       accountDob: c.accountDob ? new Date(c.accountDob + "T00:00:00Z") : null,
-      today: new Date("2026-11-28T00:00:00Z"),
+      today: new Date(process.env.TODAY ?? "2026-11-28T00:00:00Z"),
     })
+    if (!run.ok) throw new Error(run.error)
+    const r = run.result
+    const ocr = { ms: Date.now() - t0 }
     const got = r.decision === "APPROVED" ? "APPROVED" : (r.reason as string)
     rows.push({ kind: c.kind, expect: c.expect, got, conf: r.confidence, ms: ocr.ms, detail: process.env.VERBOSE && got !== c.expect ? { file: c.file, ...r.checks, ...r.detail } : undefined })
     if (process.env.VERBOSE && got !== c.expect) console.log(c.kind, "→", got, JSON.stringify(rows[rows.length - 1].detail))

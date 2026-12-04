@@ -87,13 +87,18 @@ export interface OcrResult {
  * turned grey, contrast-stretched and sized to about 2000 px wide, which is
  * where Tesseract reads card-sized print best.
  */
-export async function readIdText(image: Buffer): Promise<OcrResult> {
+export async function readIdText(image: Buffer, look: "plain" | "glare" = "plain"): Promise<OcrResult> {
   const t0 = Date.now()
-  const prepared = await sharp(image)
-    .rotate()
-    .greyscale()
-    .normalise()
-    .resize({ width: 2000, withoutEnlargement: false })
+  const base = sharp(image).rotate().greyscale().resize({ width: 2000, withoutEnlargement: false })
+  // "glare" (4 Dec 2026): a laminated card or a passport's film page throws a
+  // bright patch that washes out the print under it, and one global contrast
+  // stretch cannot bring both halves back. CLAHE evens contrast tile by tile,
+  // so print under the shine and print in shadow both come out dark on light;
+  // a light sharpen restores edges the phone's own smoothing softened.
+  const prepared = await (look === "glare"
+    ? base.clahe({ width: 64, height: 64, maxSlope: 4 }).sharpen({ sigma: 1 }).normalise()
+    : base.normalise()
+  )
     .png()
     .toBuffer()
   const worker = await getWorker()
