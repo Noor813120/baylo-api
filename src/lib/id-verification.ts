@@ -210,7 +210,7 @@ export const REJECTION_LABEL: Record<RejectionReasonWire, string> = {
 /** What the submitter is told, and what to do about it. */
 export const REJECTION_FIX: Record<RejectionReasonWire, string> = {
   blurry_photo:
-    "We could not read the photo. Retake it in good light, flat on a dark surface, with the whole ID inside the frame and nothing cut off.",
+    "We could not read everything on the photo. Lay the ID flat on a dark surface, fill the frame with it, and tilt the phone a little so the light does not shine off the plastic or the passport page. Check that the number you typed matches the card.",
   name_mismatch:
     "The name on the ID does not match the name on this account. Update your profile name to match your ID exactly, then submit again.",
   expired_id:

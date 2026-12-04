@@ -84,6 +84,8 @@ export interface AutoCheckResult {
     dobMatchesAccount: boolean | null
     ageYears: number | null
     expiryFound: boolean
+    /** A passport code line was read with at least one check digit holding. */
+    mrzRead: boolean
   }
 }
 
@@ -100,9 +102,9 @@ export const NAME_TOKEN_MATCH = 0.8
 
 /** Words printed on each ID type. Any one phrase present identifies it. */
 export const TYPE_PHRASES: Record<IdTypeDb, string[]> = {
-  NATIONAL_ID: ["PAMBANSANG PAGKAKAKILANLAN", "PHILIPPINE IDENTIFICATION", "PHILSYS"],
+  NATIONAL_ID: ["PAMBANSANG PAGKAKAKILANLAN", "PHILIPPINE IDENTIFICATION", "PHILSYS", "PHILID"],
   DRIVERS_LICENCE: ["LAND TRANSPORTATION OFFICE", "DRIVERS LICENSE", "DRIVER S LICENSE", "NON PROFESSIONAL", "PROFESSIONAL DRIVER"],
-  PASSPORT: ["PASAPORTE", "PASSPORT", "P PHL"],
+  PASSPORT: ["PASAPORTE", "PASSPORT", "P PHL", "DEPARTMENT OF FOREIGN AFFAIRS", "UGNAYANG PANLABAS"],
   UMID: ["UNIFIED MULTI PURPOSE", "UMID"],
   PHILHEALTH: ["PHILHEALTH", "PHILIPPINE HEALTH INSURANCE"],
   POSTAL_ID: ["POSTAL IDENTITY CARD", "PHILIPPINE POSTAL", "PHLPOST"],
@@ -191,32 +193,123 @@ export function substringEdits(needle: string, hay: string): number {
   return best
 }
 
+/** Length of the longest run of characters `a` and `b` share. */
+export function longestCommonRun(a: string, b: string): number {
+  let best = 0
+  let prev = new Array<number>(b.length + 1).fill(0)
+  for (let i = 1; i <= a.length; i++) {
+    const cur = new Array<number>(b.length + 1).fill(0)
+    for (let j = 1; j <= b.length; j++) {
+      if (a[i - 1] === b[j - 1]) {
+        cur[j] = prev[j - 1] + 1
+        if (cur[j] > best) best = cur[j]
+      }
+    }
+    prev = cur
+  }
+  return best
+}
+
 const MONTHS: Record<string, number> = {
   JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, SEPT: 9, OCT: 10, NOV: 11, DEC: 12,
+  // Filipino, as printed on passports ("14 HUN/JUN 1999") and other IDs.
+  ENE: 1, PEB: 2, ABR: 4, HUN: 6, HUL: 7, AGO: 8, SET: 9, OKT: 10, NOB: 11, DIS: 12,
+  ENERO: 1, PEBRERO: 2, MARSO: 3, ABRIL: 4, MAYO: 5, HUNYO: 6, HULYO: 7, AGOSTO: 8, SETYEMBRE: 9, OKTUBRE: 10, NOBYEMBRE: 11, DISYEMBRE: 12,
   JANUARY: 1, FEBRUARY: 2, MARCH: 3, APRIL: 4, JUNE: 6, JULY: 7, AUGUST: 8, SEPTEMBER: 9, OCTOBER: 10, NOVEMBER: 11, DECEMBER: 12,
 }
 
-export interface FoundDate { date: Date; index: number }
+export interface FoundDate {
+  date: Date
+  index: number
+  /** Printed with a two-digit year ("15 Jan 95"); pushed as both 19yy and 20yy. */
+  twoDigit?: boolean
+}
 
 /** Dates in the raw OCR text: 1990/01/31, 1990-01-31, 01/31/1990, JANUARY 31, 1990, 31 JAN 1990. */
 export function findDates(raw: string): FoundDate[] {
-  const t = raw.toUpperCase().replace(/[Oo](?=\d)|(?<=\d)[Oo]/g, "0")
+  const t = raw
+    .toUpperCase()
+    .replace(/[Oo](?=\d)|(?<=\d)[Oo]/g, "0")
+    // A day misread as letters before a month: "ol MAR 2032" is "01 MAR 2032".
+    .replace(/\b([0-9OIL|]{1,2})(?=\s*([A-Z]{3,9})\b)/g, (day, _d, month: string) =>
+      MONTHS[month] && /[OIL|]/.test(day) ? day.replace(/O/g, "0").replace(/[IL|]/g, "1") : day)
   const out: FoundDate[] = []
-  const push = (y: number, m: number, d: number, index: number) => {
+  const push = (y: number, m: number, d: number, index: number, twoDigit = false) => {
     if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return
     const date = new Date(Date.UTC(y, m - 1, d))
     if (date.getUTCMonth() !== m - 1) return
-    out.push({ date, index })
+    out.push({ date, index, ...(twoDigit ? { twoDigit } : {}) })
   }
   for (const r of t.matchAll(/\b(\d{4})\s?[/.-]\s?(\d{1,2})\s?[/.-]\s?(\d{1,2})\b/g)) push(+r[1], +r[2], +r[3], r.index ?? 0)
   for (const r of t.matchAll(/\b(\d{1,2})\s?[/.-]\s?(\d{1,2})\s?[/.-]\s?(\d{4})\b/g)) push(+r[3], +r[1], +r[2], r.index ?? 0)
-  for (const r of t.matchAll(/\b([A-Z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})\b/g)) if (MONTHS[r[1]]) push(+r[3], MONTHS[r[1]], +r[2], r.index ?? 0)
+  for (const r of t.matchAll(/\b([A-Z]{3,9})\.?\s+(\d{1,2})[,.]?\s+(\d{4})\b/g)) if (MONTHS[r[1]]) push(+r[3], MONTHS[r[1]], +r[2], r.index ?? 0)
   for (const r of t.matchAll(/\b(\d{1,2})\s*([A-Z]{3,9})\.?,?\s*(\d{4})\b/g)) if (MONTHS[r[2]]) push(+r[3], MONTHS[r[2]], +r[1], r.index ?? 0)
+  // Two-digit year, as on the postal ID ("15 Jan 95", "Valid Until 15 Jan 29").
+  // Which century is not knowable here, so both go in; the birth and expiry
+  // picks below keep only the one that makes sense.
+  for (const r of t.matchAll(/\b(\d{1,2})\s*([A-Z]{3,9})\.?,?\s+(\d{2})(?![\d/.-])/g)) {
+    if (!MONTHS[r[2]]) continue
+    push(1900 + +r[3], MONTHS[r[2]], +r[1], r.index ?? 0, true)
+    push(2000 + +r[3], MONTHS[r[2]], +r[1], r.index ?? 0, true)
+  }
+  // Bilingual month, as on the Philippine passport: "14 HUN/JUN 1999". Either
+  // half may be misread, so whichever is a real month counts.
+  for (const r of t.matchAll(/\b(\d{1,2})\s*([A-Z]{3,9})\s*[/|I1l]\s*([A-Z]{3,9})\.?,?\s*(\d{4})\b/g)) {
+    const m = MONTHS[r[3]] ?? MONTHS[r[2]]
+    if (m) push(+r[4], m, +r[1], r.index ?? 0)
+  }
   // OCR often reads a slash as 1, 4, 7 or |: "12/24/2027" -> "1212412027".
   // Tried only when no separator survived and the result is a real date.
   for (const r of t.matchAll(/\b(\d{2})[147|I](\d{2})[147|I](\d{4})\b/g)) push(+r[3], +r[1], +r[2], r.index ?? 0)
   for (const r of t.matchAll(/\b(\d{4})[147|I](\d{2})[147|I](\d{2})\b/g)) push(+r[1], +r[2], +r[3], r.index ?? 0)
   return out
+}
+
+// ── Passport code lines (MRZ) ───────────────────────────────────────────────
+//
+// The two lines of letters, digits and "<" at the foot of a passport's photo
+// page (ICAO 9303). Line 2 carries the number, birth date and expiry, each
+// with a check digit, so a field that passes its check digit was read right
+// even when the printed dates above it are under glare.
+
+const MRZ_VALUE = (c: string) => (c === "<" ? 0 : /\d/.test(c) ? +c : c.charCodeAt(0) - 55)
+function mrzCheck(field: string, digit: string): boolean {
+  const w = [7, 3, 1]
+  let sum = 0
+  for (let i = 0; i < field.length; i++) sum += MRZ_VALUE(field[i]) * w[i % 3]
+  return String(sum % 10) === digit
+}
+/** Digits a field must hold: O/D/Q read for 0, I/L for 1, S for 5, B for 8, Z for 2. */
+const mrzDigits = (s: string) => s.replace(/[ODQ]/g, "0").replace(/[IL]/g, "1").replace(/S/g, "5").replace(/B/g, "8").replace(/Z/g, "2")
+
+export interface MrzRead { number: string | null; birth: Date | null; expiry: Date | null }
+
+export function readMrz(raw: string, today: Date = new Date()): MrzRead | null {
+  const lines = raw.toUpperCase().split(/\n/).map((l) => l.replace(/\s+/g, "").replace(/[«‹(\[{]/g, "<"))
+  for (const line of lines) {
+    // number(9) check, nationality(3), birth YYMMDD check, sex, expiry YYMMDD check
+    const m = line.match(/([A-Z0-9<]{9})([0-9ODQILSBZ])([A-Z<]{3})([0-9ODQILSBZ]{6})([0-9ODQILSBZ])([MF<X])([0-9ODQILSBZ]{6})([0-9ODQILSBZ])/)
+    if (!m) continue
+    const num = m[1]
+    const birthS = mrzDigits(m[4])
+    const expS = mrzDigits(m[7])
+    const toDate = (yymmdd: string, future: boolean) => {
+      const yy = +yymmdd.slice(0, 2)
+      const mm = +yymmdd.slice(2, 4)
+      const dd = +yymmdd.slice(4, 6)
+      const century = today.getUTCFullYear() - (today.getUTCFullYear() % 100)
+      let y = century + yy
+      if (!future && y > today.getUTCFullYear()) y -= 100
+      if (future && y < today.getUTCFullYear() - 20) y += 100
+      const d = new Date(Date.UTC(y, mm - 1, dd))
+      return mm >= 1 && mm <= 12 && d.getUTCDate() === dd ? d : null
+    }
+    const birth = mrzCheck(birthS, mrzDigits(m[5])) ? toDate(birthS, false) : null
+    const expiry = mrzCheck(expS, mrzDigits(m[8])) ? toDate(expS, true) : null
+    const number = mrzCheck(num, mrzDigits(m[2])) ? num.replace(/<+$/, "") : null
+    if (birth || expiry || number) return { number, birth, expiry }
+  }
+  return null
 }
 
 const sameDay = (a: Date, b: Date) =>
@@ -232,8 +325,12 @@ function yearsBetween(from: Date, to: Date): number {
 function labelBefore(raw: string, index: number): "birth" | "expiry" | "other" {
   const before = raw.slice(Math.max(0, index - 80), index).toUpperCase()
   const b = Math.max(before.lastIndexOf("BIRTH"), before.lastIndexOf("KAPANGANAKAN"), before.lastIndexOf("DOB"))
-  const e = Math.max(before.lastIndexOf("EXPIR"), before.lastIndexOf("VALID"), before.lastIndexOf("UNTIL"))
+  const e = Math.max(before.lastIndexOf("EXPIR"), before.lastIndexOf("VALID"), before.lastIndexOf("UNTIL"), before.lastIndexOf("PAGKAWALANG"))
+  // "Date of issue" sits between birth and expiry on a passport; without this
+  // the issue date counted as a second birth date.
+  const o = Math.max(before.lastIndexOf("ISSUE"), before.lastIndexOf("PAGKAKALOOB"), before.lastIndexOf("ISSUANCE"))
   if (b < 0 && e < 0) return "other"
+  if (o > b && o > e) return "other"
   return b > e ? "birth" : "expiry"
 }
 
@@ -263,41 +360,76 @@ export function autoCheckId(input: AutoCheckInput): AutoCheckResult {
     const s = typeScore(t)
     if (s > bestOtherTypeScore) { bestOtherTypeScore = s; bestOtherType = t }
   }
-  const governmentScore = Math.max(...GOVERNMENT_PHRASES.map((p) => phraseScore(text, p)))
-  let document: CheckResult = "unknown"
-  if (selectedTypeScore >= PHRASE_PRESENT) document = "pass"
-  else if (bestOtherTypeScore >= 0.85 || (readable === "pass" && governmentScore < 0.6 && bestOtherTypeScore < 0.6)) document = "fail"
+  // The country's name, as a phrase or (when glare breaks the line up) as two
+  // of its words read on their own.
+  const words = text.split(" ").filter((w) => w.length >= 2)
+  const countryWords = ["REPUBLIC", "PHILIPPINES", "REPUBLIKA", "PILIPINAS"].filter((c) => words.some((w) => similarity(w, c) >= 0.8)).length
+  const governmentScore = Math.max(...GOVERNMENT_PHRASES.map((p) => phraseScore(text, p)), countryWords >= 2 ? PHRASE_PRESENT : 0)
 
-  // 3 number
+  // Read before the document decision: a card that shows the typed number or
+  // the account's name is the person's own card, so a missed heading on it is
+  // a bad photo (retake), never "not a government ID" (4 Dec 2026, a
+  // laminated national ID refused that way while its digital copy passed).
   const typedKey = shapeKey(input.typedNumber)
   const hayKey = shapeKey(input.text)
-  const numberEdits = typedKey.length ? substringEdits(typedKey, hayKey) : null
+  const mrz = readMrz(input.text, today)
+  const mrzNumberMatch = !!mrz?.number && typedKey.length > 0 && shapeKey(mrz.number) === typedKey
+  const numberEdits = typedKey.length ? (mrzNumberMatch ? 0 : substringEdits(typedKey, hayKey)) : null
   const allowed = typedKey.length >= 10 ? 1 : 0
-  let number: CheckResult = "unknown"
-  if (numberEdits !== null && numberEdits <= allowed) number = "pass"
-  else if (readable === "pass" && document === "pass" && input.ocrConfidence >= 60) number = "fail"
-
-  // 4 name
-  const words = text.split(" ").filter((w) => w.length >= 2)
   const parts = cleanText(input.accountName).split(" ").filter((w) => w.length >= 2)
   const matched = parts.filter((p) => words.some((w) => similarity(w, p) >= NAME_TOKEN_MATCH))
+  const ownCard = (numberEdits !== null && numberEdits <= allowed + 1) || (parts.length > 0 && matched.length >= Math.min(2, parts.length))
+  // A read good enough to refuse on: confident, plenty of text.
+  const strongRead = readable === "pass" && input.ocrConfidence >= 70 && textChars >= 80
+
+  let document: CheckResult = "unknown"
+  if (selectedTypeScore >= PHRASE_PRESENT) document = "pass"
+  else if (bestOtherTypeScore >= 0.85 && selectedTypeScore < 0.6) document = "fail"
+  else if (strongRead && !ownCard && governmentScore < 0.6 && bestOtherTypeScore < 0.6) document = "fail"
+
+  // 3 number
+  let number: CheckResult = "unknown"
+  if (numberEdits !== null && numberEdits <= allowed) number = "pass"
+  // A refusal needs proof the card was read well (the name on it was) and a
+  // number that is not merely a digit or two off: glare on a laminate turns
+  // one or two digits into others, and that is a retake.
+  // A long piece of the typed number on the card means the rest was cut off
+  // or washed out (a long voter's VIN half under shadow), not a wrong number.
+  else if (strongRead && document === "pass" && matched.length === parts.length && parts.length > 0 && numberEdits !== null && numberEdits >= 3 && longestCommonRun(typedKey, hayKey) < Math.max(6, Math.ceil(typedKey.length / 2))) number = "fail"
+
+  // 4 name
   // All parts found = pass. NONE found on a well-read card = a different
   // person. Some found = unknown: OCR often drops a short name ("LIM", "TAN"),
   // so that is a retake, not a refusal.
   let name: CheckResult = "unknown"
   if (parts.length && matched.length === parts.length) name = "pass"
-  else if (matched.length === 0 && readable === "pass" && document === "pass" && nameAreaRead(text)) name = "fail"
+  else if (matched.length === 0 && strongRead && document === "pass" && nameAreaRead(text)) name = "fail"
 
   // 5 + 6 dates
   const dates = findDates(input.text)
   const births = dates.filter((d) => labelBefore(input.text, d.index) === "birth")
   const expiries = dates.filter((d) => labelBefore(input.text, d.index) === "expiry")
+  // A two-digit year is read as both centuries; for a birth date the 19yy
+  // reading of an expiry ("29" → 1929) would pass at 110, so it gets 90.
+  const plausibleBirthOf = (d: FoundDate) => d.date < today && yearsBetween(d.date, today) <= (d.twoDigit ? 90 : 110)
   const plausibleBirth = (d: Date) => d < today && yearsBetween(d, today) <= 110
-  const dob = (births.find((d) => plausibleBirth(d.date)) ?? dates.filter((d) => plausibleBirth(d.date)).sort((a, b) => +a.date - +b.date)[0])?.date ?? null
+  // No ID runs longer than ten years; twenty leaves room and drops 2095.
+  const plausibleExpiry = (d: FoundDate) => yearsBetween(today, d.date) < 20
+  // A passport's code line, when its check digit holds, is the surest reading.
+  const mrzBirth = mrz?.birth && plausibleBirth(mrz.birth) ? mrz.birth : null
+  // Earliest of the dates labelled as a birth date: on a two-column card the
+  // line under "Date of birth | Date of issue" carries both dates.
+  const labelledBirth = births.filter(plausibleBirthOf).sort((a, b) => +a.date - +b.date)[0]?.date ?? null
+  const dob = mrzBirth ?? labelledBirth ?? dates.filter(plausibleBirthOf).sort((a, b) => +a.date - +b.date)[0]?.date ?? null
+  // Refusing on a date (under 18, expired) needs a date that is surely the
+  // one meant: from a passport code line, or under its own label on a clean,
+  // confident read. Otherwise a glare-hidden birth date let the issue date
+  // stand in for it and a passport was refused as a four-year-old's.
+  const sureRead = strongRead && input.ocrConfidence >= 80
   const dobMatchesAccount = dob && input.accountDob ? sameDay(dob, input.accountDob) || dates.some((d) => sameDay(d.date, input.accountDob as Date)) : null
   const ageYears = dob ? yearsBetween(dob, today) : null
   let age: CheckResult = "unknown"
-  if (ageYears !== null) age = ageYears >= 18 ? "pass" : "fail"
+  if (ageYears !== null) age = ageYears >= 18 ? "pass" : mrzBirth || (labelledBirth && sureRead) ? "fail" : "unknown"
   if (age === "unknown" && input.accountDob && dates.some((d) => sameDay(d.date, input.accountDob as Date))) {
     age = yearsBetween(input.accountDob, today) >= 18 ? "pass" : "fail"
   }
@@ -305,9 +437,14 @@ export function autoCheckId(input: AutoCheckInput): AutoCheckResult {
   let expiry: CheckResult | "n/a" = "n/a"
   let expiryFound = false
   if (HAS_EXPIRY.has(input.selectedType)) {
-    const exp = expiries[0]?.date ?? dates.filter((d) => !dob || +d.date > +dob + 10 * 365.25 * 864e5).sort((a, b) => +b.date - +a.date)[0]?.date
+    // The LATEST date labelled as an expiry: on a passport the line under
+    // "Date of issue | Date of expiry" holds both dates, and the issue date is
+    // nearer the expiry label in reading order (4 Dec 2026: valid passports
+    // were refused as expired).
+    const labelledExp = expiries.filter(plausibleExpiry).map((d) => d.date).sort((a, b) => +b - +a)[0]
+    const exp = mrz?.expiry ?? labelledExp ?? dates.filter((d) => plausibleExpiry(d) && (!dob || +d.date > +dob + 10 * 365.25 * 864e5)).sort((a, b) => +b.date - +a.date)[0]?.date
     expiryFound = !!exp
-    expiry = exp ? (exp >= today ? "pass" : "fail") : "unknown"
+    expiry = !exp ? "unknown" : exp >= today ? "pass" : mrz?.expiry || (labelledExp && sureRead) ? "fail" : "unknown"
   }
 
   const checks = { readable, document, number, name, age, expiry }
@@ -325,6 +462,7 @@ export function autoCheckId(input: AutoCheckInput): AutoCheckResult {
     dobMatchesAccount,
     ageYears,
     expiryFound,
+    mrzRead: !!mrz,
   }
 
   const reject = (reason: AutoReason, confidence: number): AutoCheckResult => ({ decision: "REJECTED", reason, confidence, checks, detail })
