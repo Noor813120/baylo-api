@@ -8,7 +8,7 @@ import { parseJsonBody } from "@/lib/v1/body"
 import { withJsonErrors } from "@/lib/v1/with-json-errors"
 import { resolveTradeParticipant } from "@/lib/trade-participant"
 import { v1Hub } from "@/lib/safe-zones"
-import { MAX_MEETUP_COUNTERS, MEETUP_SELECT, allHubs, fairMeetupHub, listingHubIds, proposableHub, v1MeetupPlan, type FairHub } from "@/lib/meetup"
+import { MAX_MEETUP_COUNTERS, MEETUP_SELECT, allHubs, fairMeetupHub, listingHubIds, meetupPlanExpired, proposableHub, v1MeetupPlan, type FairHub } from "@/lib/meetup"
 import { notifyMeetupChanged } from "@/lib/meetup-events"
 import { createSystemMessage } from "@/lib/system-message"
 import { notifyUser } from "@/lib/realtime"
@@ -276,16 +276,23 @@ async function proposeMeetup(
 
   const viewerIsSender = trade.senderId === viewerId
   const replaces = parsed.data.replaces
+  const expiredPlanReplacement = !!replaces && !!trade.meetupAt && meetupPlanExpired(trade.meetupAt)
+  const countsAsCounter =
+    !!replaces &&
+    !expiredPlanReplacement &&
+    !!trade.meetupAt &&
+    (trade.meetupAgreedAt !== null || trade.meetupProposedBySender !== viewerIsSender)
 
   // ── The counter limit (29 Nov 2026) ─────────────────────────────────────────
   // A counter is a POST with `replaces`. Each side gets MAX_MEETUP_COUNTERS;
   // past that, the only counter allowed is the fair hub (any time), so a
   // stalemate always has a way out that is fair to both, and cancelling stays
-  // free. A fresh pick or changing your own unanswered suggestion is not a
-  // counter: neither overrides the other person.
+  // free. A plan past its 24-hour grace period can be rescheduled without
+  // spending a counter; the exact-plan guard below still prevents stale writes.
+  // A fresh pick or changing your own unanswered suggestion is not a counter.
   const usedCounters = viewerIsSender ? trade.meetupCountersBySender : trade.meetupCountersByReceiver
   let isFairHubProposal = false
-  if (replaces && usedCounters >= MAX_MEETUP_COUNTERS) {
+  if (countsAsCounter && usedCounters >= MAX_MEETUP_COUNTERS) {
     const yourItemId = viewerIsSender ? (trade.offeredItemId as string) : trade.requestedItemId
     const theirItemId = viewerIsSender ? trade.requestedItemId : (trade.offeredItemId as string)
     const fair = fairMeetupHub(await allHubs(prisma), await listingHubIds(prisma, yourItemId, theirItemId))
@@ -313,7 +320,7 @@ async function proposeMeetup(
       meetupProposedBySender: replaces.proposedBy === "sender",
       // Race-safe limit: two counters sent at once cannot both pass the check
       // above and take this side past the cap. The fair hub is exempt.
-      ...(isFairHubProposal
+      ...(!countsAsCounter || isFairHubProposal
         ? {}
         : viewerIsSender
           ? { meetupCountersBySender: { lt: MAX_MEETUP_COUNTERS } }
@@ -343,7 +350,7 @@ async function proposeMeetup(
       // one that had been agreed. The whole group moves together.
       meetupAgreedAt: null,
       // A counter uses one of this side's MAX_MEETUP_COUNTERS (29 Nov 2026).
-      ...(replaces
+      ...(countsAsCounter
         ? viewerIsSender
           ? { meetupCountersBySender: { increment: 1 } }
           : { meetupCountersByReceiver: { increment: 1 } }

@@ -15,10 +15,17 @@
 //      and the refusal carries the fair hub
 //   5  past the limit, the FAIR hub may still be proposed (the way out)
 //   6  the partner's counters are counted separately
+//   7  a plan expires inclusively at 24 hours; expired plans cannot be accepted
+//      or checked into, and can be replaced without spending a counter
 
 import prisma from "../src/lib/prisma"
 import { signAccessToken } from "../src/lib/auth-tokens"
-import { fairMeetupHub, MAX_MEETUP_COUNTERS } from "../src/lib/meetup"
+import {
+  fairMeetupHub,
+  MAX_MEETUP_COUNTERS,
+  MEETUP_PLAN_GRACE_MS,
+  meetupPlanExpired,
+} from "../src/lib/meetup"
 import { requireScratchSchema } from "./lib/live-guard"
 
 const BASE = process.env.ACCEPT_BASE ?? "http://127.0.0.1:3124"
@@ -81,6 +88,11 @@ async function main() {
   const path = `/api/v1/trades/${trade.id}/meetup`
   const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString()
 
+  console.log("\n0. Expiry boundary")
+  const scheduledAt = new Date(Date.now() - MEETUP_PLAN_GRACE_MS)
+  check("not expired just before 24h", !meetupPlanExpired(scheduledAt, new Date(scheduledAt.getTime() + MEETUP_PLAN_GRACE_MS - 1)))
+  check("expires at 24h boundary", meetupPlanExpired(scheduledAt, new Date(scheduledAt.getTime() + MEETUP_PLAN_GRACE_MS)))
+
   console.log("\n1. fairMeetupHub()")
   const hubsAll = await prisma.safeZoneHub.findMany({ where: { id: { startsWith: P } } })
   const f = fairMeetupHub(hubsAll as never, { yours: [north.id, mid.id, far.id], theirs: [south.id, mid.id, far.id], shared: [mid.id, far.id] })
@@ -129,6 +141,55 @@ async function main() {
   console.log("\n5. The fair hub is still allowed")
   r = await call(tb, "POST", path, { hubId: mid.id, at: at(56), replaces: standing })
   check("B proposes the fair hub past the limit", r.status === 200, r.json.error)
+  const countersBeforeReschedule = await prisma.trade.findUnique({
+    where: { id: trade.id },
+    select: { meetupCountersBySender: true, meetupCountersByReceiver: true },
+  })
+
+  console.log("\n6. Expired plan can be rescheduled for free")
+  const expiredAt = new Date(Date.now() - MEETUP_PLAN_GRACE_MS - 1)
+  await prisma.trade.update({
+    where: { id: trade.id },
+    data: { meetupAt: expiredAt, meetupAgreedAt: new Date() },
+  })
+  const expiredAccept = await call(ta, "POST", `${path}/accept`, {
+    confirmHubId: mid.id,
+    confirmAt: expiredAt.toISOString(),
+  })
+  check(
+    "expired meetup cannot be accepted",
+    expiredAccept.status === 409 && expiredAccept.json.meta?.rule === "MEETUP_EXPIRED",
+    { status: expiredAccept.status, rule: expiredAccept.json.meta?.rule },
+  )
+  const expiredArrival = await call(ta, "POST", `/api/v1/trades/${trade.id}/arrived`)
+  check(
+    "expired meetup cannot check in",
+    expiredArrival.status === 409 && expiredArrival.json.meta?.rule === "MEETUP_EXPIRED",
+    { status: expiredArrival.status, rule: expiredArrival.json.meta?.rule },
+  )
+  r = await call(ta, "POST", path, {
+    hubId: north.id,
+    at: at(60),
+    replaces: { hubId: mid.id, at: expiredAt.toISOString(), proposedBy: "receiver" },
+  })
+  check("reschedule succeeds after the counter limit", r.status === 200, r.json.error)
+  const afterReschedule = await prisma.trade.findUnique({
+    where: { id: trade.id },
+    select: {
+      meetupCountersBySender: true,
+      meetupCountersByReceiver: true,
+      meetupAgreedAt: true,
+      meetupAt: true,
+    },
+  })
+  check(
+    "reschedule does not spend either side's counter",
+    afterReschedule?.meetupCountersBySender === countersBeforeReschedule?.meetupCountersBySender &&
+      afterReschedule?.meetupCountersByReceiver === countersBeforeReschedule?.meetupCountersByReceiver,
+    { before: countersBeforeReschedule, after: afterReschedule },
+  )
+  check("replacement requires renewed agreement", afterReschedule?.meetupAgreedAt === null, afterReschedule?.meetupAgreedAt)
+  check("replacement uses the requested future time", afterReschedule?.meetupAt?.getTime() === Date.parse(at(60)), afterReschedule?.meetupAt)
 
   await cleanup()
   console.log(`\n  ${pass} passed, ${fail} failed\n`)

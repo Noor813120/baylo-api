@@ -6,7 +6,7 @@ import { ok, unauthenticated, notFound, forbidden, conflict, fail } from "@/lib/
 import { parseJsonBody } from "@/lib/v1/body"
 import { withJsonErrors } from "@/lib/v1/with-json-errors"
 import { resolveTradeParticipant } from "@/lib/trade-participant"
-import { MEETUP_SELECT, v1MeetupPlan } from "@/lib/meetup"
+import { MEETUP_SELECT, meetupPlanExpired, v1MeetupPlan } from "@/lib/meetup"
 import { notifyMeetupChanged } from "@/lib/meetup-events"
 
 export const dynamic = "force-dynamic"
@@ -90,6 +90,12 @@ async function acceptMeetup(
   }
   if (!trade.meetupHubId || !trade.meetupAt || trade.meetupProposedBySender === null) {
     return conflict("There is no meeting plan to agree to yet.")
+  }
+  if (meetupPlanExpired(trade.meetupAt)) {
+    return conflict("That meetup time has passed. Suggest a new time for your partner to agree to.", {
+      rule: "MEETUP_EXPIRED",
+      plan: v1MeetupPlan(trade),
+    })
   }
 
   const viewerIsSender = trade.senderId === viewerId

@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma"
 import { ok, unauthenticated, notFound, forbidden, conflict, fail } from "@/lib/v1/envelope"
 import { withJsonErrors } from "@/lib/v1/with-json-errors"
 import { resolveTradeParticipant } from "@/lib/trade-participant"
-import { MEETUP_SELECT } from "@/lib/meetup"
+import { MEETUP_SELECT, meetupPlanExpired } from "@/lib/meetup"
 import { hasArrived, recordArrival } from "@/lib/arrival"
 import { notifyUser } from "@/lib/realtime"
 
@@ -35,6 +35,11 @@ async function arrived(req: NextRequest, { params }: { params: Promise<{ id: str
   }
   if (trade.status !== "ACCEPTED" && trade.status !== "CONFIRMING") {
     return conflict("That trade is not waiting for a handover.")
+  }
+  if (trade.status === "ACCEPTED" && trade.meetupAt && meetupPlanExpired(trade.meetupAt)) {
+    return conflict("That meetup time has passed. Suggest a new time before checking in.", {
+      rule: "MEETUP_EXPIRED",
+    })
   }
 
   const me = who.participantId

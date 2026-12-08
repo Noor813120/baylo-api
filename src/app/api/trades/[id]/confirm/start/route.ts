@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs"
 import { randomInt } from "crypto"
 import { sendSwapConfirmationCode } from "@/lib/mailer"
 import { MAX_CODE_ATTEMPTS } from "@/lib/swap-code"
+import { meetupPlanExpired } from "@/lib/meetup"
 import { arrivals } from "@/lib/arrival"
 import { sealCode } from "@/lib/swap-code-seal"
 import {
@@ -64,6 +65,12 @@ export async function POST(
     if (await isShopMemberPair(prisma, trade.senderId, trade.receiverId)) return shopMemberSelfTradeRefusal()
     if (trade.status !== "ACCEPTED" && trade.status !== "CONFIRMING") {
       return NextResponse.json({ error: "Trade is not ready for confirmation" }, { status: 400 })
+    }
+    if (trade.status === "ACCEPTED" && trade.meetupAt && meetupPlanExpired(trade.meetupAt)) {
+      return NextResponse.json(
+        { error: "That meetup time has passed. Suggest a new time before starting the handoff." },
+        { status: 409 },
+      )
     }
 
     const now = new Date()

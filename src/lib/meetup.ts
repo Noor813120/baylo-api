@@ -247,6 +247,13 @@ export async function listingHubIds(
  */
 export const MAX_MEETUP_COUNTERS = 3
 
+/** A meetup plan is stale 24 hours after its scheduled time. */
+export const MEETUP_PLAN_GRACE_MS = 24 * 60 * 60 * 1000
+
+export function meetupPlanExpired(at: Date, now = new Date()): boolean {
+  return at.getTime() <= now.getTime() - MEETUP_PLAN_GRACE_MS
+}
+
 /** Great-circle distance in km. */
 function km(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
   const rad = Math.PI / 180
