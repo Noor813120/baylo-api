@@ -268,6 +268,25 @@ export async function POST(
         })
         if (freshTrade?.status === "COMPLETED") throw new Error("already_completed")
 
+        // ONE SETTLEMENT PER TRADE (9 Dec 2026). Both people often type the
+        // last code at the same moment, and each request can then see both
+        // codes used. The status check above does not stop the second one:
+        // it reads before either has written. This guarded flip does. It takes
+        // the row lock, so the second transaction waits, re-reads the row,
+        // finds it COMPLETED and matches nothing, before any Leaves move.
+        // completedAt is the moment settlement commits, written here and
+        // nowhere else. The daily trade quests read it; updatedAt would move
+        // on any later write to the row. See the column's note.
+        const completedAt = new Date()
+        const claimed = await tx.trade.updateMany({
+          where: { id: tradeId, status: "CONFIRMING" },
+          data:  { status: "COMPLETED", completedAt },
+        })
+        if (claimed.count !== 1) {
+          const current = await tx.trade.findUnique({ where: { id: tradeId }, select: { status: true } })
+          throw new Error(current?.status === "COMPLETED" ? "already_completed" : "not_confirming")
+        }
+
         const freshItems = await tx.item.findMany({
           where:  { id: { in: itemIds } },
           select: { id: true, status: true },
@@ -296,11 +315,6 @@ export async function POST(
           if (!freshSender || freshSender.leaves < leaves) throw new Error("insufficient_leaves")
         }
 
-        // completedAt is the moment settlement commits, written here and nowhere
-        // else. The daily trade quests read it; updatedAt would move on any
-        // later write to the row. See the column's note.
-        const completedAt = new Date()
-        await tx.trade.update({ where: { id: tradeId }, data: { status: "COMPLETED", completedAt } })
         await tx.item.update({ where: { id: trade.offeredItemId },   data: { userId: trade.receiverId, status: "OWNED" } })
         await tx.item.update({ where: { id: trade.requestedItemId }, data: { userId: trade.senderId,   status: "OWNED" } })
         await tx.user.updateMany({
@@ -435,6 +449,9 @@ export async function POST(
     } catch (txErr) {
       if (txErr instanceof Error && txErr.message === "already_completed") {
         return NextResponse.json({ correct: true, completed: true })
+      }
+      if (txErr instanceof Error && txErr.message === "not_confirming") {
+        return NextResponse.json({ error: "This trade is no longer waiting for codes" }, { status: 409 })
       }
       if (txErr instanceof Error && txErr.message === "item_traded") {
         return NextResponse.json({ error: "An item in this trade is no longer available" }, { status: 409 })

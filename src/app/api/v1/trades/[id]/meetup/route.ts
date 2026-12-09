@@ -72,14 +72,22 @@ export const dynamic = "force-dynamic"
 const MAX_DAYS_AHEAD = 90
 
 /**
- * How far in the past a proposal may sit before it is refused.
+ * How soon a suggested meeting may be (9 Dec 2026).
  *
- * NOT ZERO. A clock a few minutes fast, or somebody proposing "now" as they
- * stand together, would fail a strict `> now` check for no reason a user could
- * understand. Fifteen minutes of slack costs nothing; a date genuinely in the
- * past is still refused, which is the case worth catching.
+ * A suggestion must leave the other person time to agree. This used to allow
+ * a time up to 15 minutes in the PAST, and the app allowed the current
+ * minute. Such a plan has "passed" the moment it is written, so the partner
+ * cannot agree to it, and replacing a passed plan is free. Two people could
+ * then trade "now" suggestions forever without spending a counter, and the
+ * counter limit and the fair hub never came into play.
+ *
+ * Thirty minutes ahead closes that: every free reschedule gives the other
+ * side at least half an hour to agree. Two minutes of slack absorbs a phone
+ * clock that runs a little fast. MIRRORED by MEETUP_MIN_LEAD_MINUTES in
+ * baylo-mobile's src/lib/meetup-when.ts; change both together.
  */
-const PAST_SLACK_MS = 15 * 60 * 1000
+const MIN_LEAD_MS = 30 * 60 * 1000
+const CLOCK_SLACK_MS = 2 * 60 * 1000
 
 const bodySchema = z.strictObject({
   hubId: z.string().min(1).max(64),
@@ -256,8 +264,8 @@ async function proposeMeetup(
 
   const at = new Date(parsed.data.at)
   const now = Date.now()
-  if (at.getTime() < now - PAST_SLACK_MS) {
-    return invalid("That time has already passed. Pick a time from now on.")
+  if (at.getTime() < now + MIN_LEAD_MS - CLOCK_SLACK_MS) {
+    return invalid("Pick a time at least 30 minutes from now, so the other trader has time to agree.")
   }
   if (at.getTime() > now + MAX_DAYS_AHEAD * 24 * 60 * 60 * 1000) {
     return invalid(`Pick a time within the next ${MAX_DAYS_AHEAD} days.`)
