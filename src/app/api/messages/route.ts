@@ -19,6 +19,8 @@ import { clearedAt } from "@/lib/chat-prefs"
 // as a shop -- the shop's backing row. See @/lib/inbox for why a shop's inbox
 // is shared by its members and why a dead context is a 403 and not a fallback.
 
+const SERVER_ONLY_MESSAGE_TYPES = new Set(["offer", "offer_update", "meetup_update", "trade_completed"])
+
 export async function GET(req: NextRequest) {
   try {
     const session = await resolveSession()
@@ -128,6 +130,21 @@ export async function POST(req: NextRequest) {
     // the shop's own storefront. A thread with oneself has no other side.
     if (receiverId === senderId) {
       return NextResponse.json({ error: "You cannot message yourself" }, { status: 400 })
+    }
+
+    // SYSTEM CARDS ARE WRITTEN BY THE SERVER ONLY (9 Dec 2026). The app draws
+    // a message whose text is JSON with one of these types as an offer,
+    // meetup or "trade completed" card. Those are written by the offer, trade
+    // and meetup routes, never sent through here, so a person posting one is
+    // forging a card ("trade completed", "meetup agreed") to mislead the other
+    // trader. The types people do send (image, voice, shared_post,
+    // story_reply) are untouched.
+    const kind = tryParseMsg(content)?.type
+    if (typeof kind === "string" && SERVER_ONLY_MESSAGE_TYPES.has(kind)) {
+      return NextResponse.json(
+        { error: "That message can't be sent.", code: "SYSTEM_MESSAGE_FORGED" },
+        { status: 400 },
+      )
     }
 
     // Blocked users cannot message each other -- in either direction, and
