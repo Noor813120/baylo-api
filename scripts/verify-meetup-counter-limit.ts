@@ -13,7 +13,8 @@
 //   3  a fresh pick and changing your own suggestion are NOT counters
 //   4  three counters land; the fourth is refused (409 MEETUP_COUNTER_LIMIT)
 //      and the refusal carries the fair hub
-//   5  past the limit, the FAIR hub may still be proposed (the way out)
+//   5  past the limit, the FAIR hub may still be proposed (the way out), once
+//      per side; after that only agree or cancel (no endless fair-hub loop)
 //   6  the partner's counters are counted separately
 //   7  a plan expires inclusively at 24 hours; expired plans cannot be accepted
 //      or checked into, and can be replaced without spending a counter
@@ -141,6 +142,20 @@ async function main() {
   console.log("\n5. The fair hub is still allowed")
   r = await call(tb, "POST", path, { hubId: mid.id, at: at(56), replaces: standing })
   check("B proposes the fair hub past the limit", r.status === 200, r.json.error)
+  standing = { hubId: mid.id, at: r.json.data?.plan?.at, proposedBy: "receiver" }
+
+  console.log("\n5b. The fair hub is one suggestion per side, not an endless loop")
+  const g3 = await call(ta, "GET", path)
+  check("GET: A still has the fair hub once, B has used it", g3.json.data?.counters?.yourFairHubLeft === 1 && g3.json.data?.counters?.theirFairHubLeft === 0, g3.json.data?.counters)
+  r = await call(ta, "POST", path, { hubId: mid.id, at: at(57), replaces: standing })
+  check("A answers with the fair hub at another time, once", r.status === 200, r.json.error)
+  standing = { hubId: mid.id, at: r.json.data?.plan?.at, proposedBy: "sender" }
+  r = await call(tb, "POST", path, { hubId: mid.id, at: at(58), replaces: standing })
+  check("B cannot send the fair hub again", r.status === 409 && r.json.meta?.rule === "MEETUP_COUNTER_LIMIT", { status: r.status, meta: r.json.meta })
+  const g4 = await call(tb, "GET", path)
+  check("GET: nobody has a suggestion left", g4.json.data?.counters?.yoursLeft === 0 && g4.json.data?.counters?.yourFairHubLeft === 0 && g4.json.data?.counters?.theirFairHubLeft === 0, g4.json.data?.counters)
+  r = await call(tb, "POST", `${path}/accept`, { confirmHubId: mid.id, confirmAt: standing.at })
+  check("B can still agree", r.status === 200, r.json.error)
   const countersBeforeReschedule = await prisma.trade.findUnique({
     where: { id: trade.id },
     select: { meetupCountersBySender: true, meetupCountersByReceiver: true },
@@ -170,7 +185,7 @@ async function main() {
   r = await call(ta, "POST", path, {
     hubId: north.id,
     at: at(60),
-    replaces: { hubId: mid.id, at: expiredAt.toISOString(), proposedBy: "receiver" },
+    replaces: { hubId: mid.id, at: expiredAt.toISOString(), proposedBy: "sender" },
   })
   check("reschedule succeeds after the counter limit", r.status === 200, r.json.error)
   const afterReschedule = await prisma.trade.findUnique({
