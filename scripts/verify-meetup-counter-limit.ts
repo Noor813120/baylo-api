@@ -18,6 +18,8 @@
 //   6  the partner's counters are counted separately
 //   7  a plan expires inclusively at 24 hours; expired plans cannot be accepted
 //      or checked into, and can be replaced without spending a counter
+//   8  (step 7) once the time has passed, even before 24 h: it cannot be
+//      agreed to, and a new time costs no suggestion, even past the limit
 
 import prisma from "../src/lib/prisma"
 import { signAccessToken } from "../src/lib/auth-tokens"
@@ -209,6 +211,22 @@ async function main() {
   )
   check("replacement requires renewed agreement", afterReschedule?.meetupAgreedAt === null, afterReschedule?.meetupAgreedAt)
   check("replacement uses the requested future time", afterReschedule?.meetupAt?.getTime() === Date.parse(rescheduleAt), afterReschedule?.meetupAt)
+
+  console.log("\n7. A plan whose time just passed (not yet 24 h) is rescheduled free")
+  const passedAt = new Date(Date.now() - 60 * 60 * 1000)
+  await prisma.trade.update({ where: { id: trade.id }, data: { meetupAt: passedAt } })
+  r = await call(tb, "POST", `${path}/accept`, { confirmHubId: north.id, confirmAt: passedAt.toISOString() })
+  check("a suggestion whose time has passed cannot be agreed to", r.status === 409 && r.json.meta?.rule === "MEETUP_EXPIRED", { status: r.status, meta: r.json.meta })
+  const beforePassed = await prisma.trade.findUnique({ where: { id: trade.id }, select: { meetupCountersBySender: true, meetupCountersByReceiver: true } })
+  const newAt = at(30)
+  r = await call(tb, "POST", path, { hubId: south.id, at: newAt, replaces: { hubId: north.id, at: passedAt.toISOString(), proposedBy: "sender" } })
+  check("B, out of suggestions, picks any hub and a new time", r.status === 200, r.json.error)
+  const afterPassed = await prisma.trade.findUnique({ where: { id: trade.id }, select: { meetupCountersBySender: true, meetupCountersByReceiver: true } })
+  check("that costs no suggestion", JSON.stringify(beforePassed) === JSON.stringify(afterPassed), { beforePassed, afterPassed })
+  r = await call(ta, "POST", path, { hubId: north.id, at: at(31), replaces: { hubId: south.id, at: newAt, proposedBy: "receiver" } })
+  check("a future plan still counts against the limit", r.status === 409 && r.json.meta?.rule === "MEETUP_COUNTER_LIMIT", { status: r.status, meta: r.json.meta?.rule })
+  r = await call(ta, "POST", `${path}/accept`, { confirmHubId: south.id, confirmAt: newAt })
+  check("A agrees to the new time", r.status === 200, r.json.error)
 
   await cleanup()
   console.log(`\n  ${pass} passed, ${fail} failed\n`)
