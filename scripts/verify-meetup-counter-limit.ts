@@ -41,6 +41,9 @@ function check(name: string, cond: boolean, detail: unknown = "") {
 async function cleanup() {
   const users = await prisma.user.findMany({ where: { email: { startsWith: P } }, select: { id: true } })
   const ids = users.map((u) => u.id)
+  // The chat lines a suggestion posts (1 Dec 2026) point at the users.
+  await prisma.message.deleteMany({ where: { OR: [{ senderId: { in: ids } }, { receiverId: { in: ids } }] } })
+  await prisma.notification.deleteMany({ where: { OR: [{ userId: { in: ids } }, { actorId: { in: ids } }] } })
   await prisma.trade.deleteMany({ where: { OR: [{ senderId: { in: ids } }, { receiverId: { in: ids } }] } })
   await prisma.itemSafeZone.deleteMany({ where: { hubId: { startsWith: P } } })
   await prisma.item.deleteMany({ where: { userId: { in: ids } } })
@@ -182,9 +185,10 @@ async function main() {
     expiredArrival.status === 409 && expiredArrival.json.meta?.rule === "MEETUP_EXPIRED",
     { status: expiredArrival.status, rule: expiredArrival.json.meta?.rule },
   )
+  const rescheduleAt = at(60)
   r = await call(ta, "POST", path, {
     hubId: north.id,
-    at: at(60),
+    at: rescheduleAt,
     replaces: { hubId: mid.id, at: expiredAt.toISOString(), proposedBy: "sender" },
   })
   check("reschedule succeeds after the counter limit", r.status === 200, r.json.error)
@@ -204,7 +208,7 @@ async function main() {
     { before: countersBeforeReschedule, after: afterReschedule },
   )
   check("replacement requires renewed agreement", afterReschedule?.meetupAgreedAt === null, afterReschedule?.meetupAgreedAt)
-  check("replacement uses the requested future time", afterReschedule?.meetupAt?.getTime() === Date.parse(at(60)), afterReschedule?.meetupAt)
+  check("replacement uses the requested future time", afterReschedule?.meetupAt?.getTime() === Date.parse(rescheduleAt), afterReschedule?.meetupAt)
 
   await cleanup()
   console.log(`\n  ${pass} passed, ${fail} failed\n`)
