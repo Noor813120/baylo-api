@@ -87,9 +87,20 @@ export interface OcrResult {
  * turned grey, contrast-stretched and sized to about 2000 px wide, which is
  * where Tesseract reads card-sized print best.
  */
-export async function readIdText(image: Buffer, look: "plain" | "glare" = "plain"): Promise<OcrResult> {
+export async function readIdText(
+  image: Buffer,
+  look: "plain" | "glare" = "plain",
+  opts: { angle?: 0 | 90 | 180 | 270; quick?: boolean } = {},
+): Promise<OcrResult> {
   const t0 = Date.now()
-  const base = sharp(image).rotate().greyscale().resize({ width: 2000, withoutEnlargement: false })
+  // `angle` turns the photo before reading (9 Dec 2026): a passport's data
+  // page is landscape, and a phone held upright photographs it sideways. Read
+  // sideways, Tesseract finds almost nothing and the check said "could not
+  // read the photo". `quick` is a small, single-pass read used only to tell
+  // which way up the text is.
+  let pipe = sharp(image).rotate()
+  if (opts.angle) pipe = sharp(await pipe.toBuffer()).rotate(opts.angle)
+  const base = pipe.greyscale().resize({ width: opts.quick ? 1200 : 2000, withoutEnlargement: false })
   // "glare" (4 Dec 2026): a laminated card or a passport's film page throws a
   // bright patch that washes out the print under it, and one global contrast
   // stretch cannot bring both halves back. CLAHE evens contrast tile by tile,
@@ -109,7 +120,7 @@ export async function readIdText(image: Buffer, look: "plain" | "glare" = "plain
   // A card read as only a few words usually means the layout analysis lost a
   // block. A second pass in "sparse text" mode finds scattered words; the two
   // readings are joined, and the better confidence is kept.
-  if (text.replace(/[^A-Za-z0-9]/g, "").length < SPARSE_RETRY_CHARS) {
+  if (!opts.quick && text.replace(/[^A-Za-z0-9]/g, "").length < SPARSE_RETRY_CHARS) {
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT })
     const second = await worker.recognize(prepared)
     text = `${text}\n${second.data.text ?? ""}`

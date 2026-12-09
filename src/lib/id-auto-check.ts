@@ -312,6 +312,27 @@ export function readMrz(raw: string, today: Date = new Date()): MrzRead | null {
   return null
 }
 
+/**
+ * The name from a passport's first code line, "P<PHLDELA<CRUZ<<JUAN<CARLO",
+ * as one run of letters ("DELACRUZJUANCARLO"); null when no such line was
+ * read (9 Dec 2026). The printed name lines sit in the middle of the page,
+ * where a passport's film throws its glare, while the code line at the foot
+ * often stays readable. OCR reads "<" as K, C or nothing at random, so the
+ * fillers are dropped and a name part is looked for inside the run.
+ */
+export function readMrzName(raw: string): string | null {
+  for (const l of raw.toUpperCase().split(/\n/)) {
+    const line = l.replace(/\s+/g, "").replace(/[«‹(\[{]/g, "<")
+    const m = line.match(/^P.{0,2}PHL([A-Z<]{6,})/)
+    if (!m) continue
+    // Trailing filler read as K/C: cut at the first run of three or more.
+    const body = m[1].replace(/(<|K|C){5,}.*$/, "")
+    const letters = body.replace(/[^A-Z]/g, "")
+    if (letters.length >= 4) return letters
+  }
+  return null
+}
+
 const sameDay = (a: Date, b: Date) =>
   a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth() && a.getUTCDate() === b.getUTCDate()
 
@@ -332,6 +353,12 @@ function labelBefore(raw: string, index: number): "birth" | "expiry" | "other" {
   if (b < 0 && e < 0) return "other"
   if (o > b && o > e) return "other"
   return b > e ? "birth" : "expiry"
+}
+
+/** An issue-date label on the label line just above the date at `index`. */
+function issueLabelOnLineBefore(raw: string, index: number): boolean {
+  const before = raw.slice(Math.max(0, index - 120), index).toUpperCase()
+  return /ISSUE|PAGKAKALOOB|ISSUANCE/.test(before)
 }
 
 /** True when the card's name labels were read, i.e. the name area was not lost by OCR. */
@@ -377,7 +404,11 @@ export function autoCheckId(input: AutoCheckInput): AutoCheckResult {
   const numberEdits = typedKey.length ? (mrzNumberMatch ? 0 : substringEdits(typedKey, hayKey)) : null
   const allowed = typedKey.length >= 10 ? 1 : 0
   const parts = cleanText(input.accountName).split(" ").filter((w) => w.length >= 2)
-  const matched = parts.filter((p) => words.some((w) => similarity(w, p) >= NAME_TOKEN_MATCH))
+  const mrzName = input.selectedType === "PASSPORT" ? readMrzName(input.text) : null
+  const matched = parts.filter((p) =>
+    words.some((w) => similarity(w, p) >= NAME_TOKEN_MATCH) ||
+    // A passport's code line spells every name part (see readMrzName).
+    (!!mrzName && p.length >= 3 && substringEdits(p.replace(/[^A-Z]/g, ""), mrzName) <= (p.length >= 6 ? 1 : 0)))
   const ownCard = (numberEdits !== null && numberEdits <= allowed + 1) || (parts.length > 0 && matched.length >= Math.min(2, parts.length))
   // A read good enough to refuse on: confident, plenty of text.
   const strongRead = readable === "pass" && input.ocrConfidence >= 70 && textChars >= 80
@@ -441,10 +472,16 @@ export function autoCheckId(input: AutoCheckInput): AutoCheckResult {
     // "Date of issue | Date of expiry" holds both dates, and the issue date is
     // nearer the expiry label in reading order (4 Dec 2026: valid passports
     // were refused as expired).
-    const labelledExp = expiries.filter(plausibleExpiry).map((d) => d.date).sort((a, b) => +b - +a)[0]
+    const labelledExps = expiries.filter(plausibleExpiry)
+    const labelledExp = labelledExps.map((d) => d.date).sort((a, b) => +b - +a)[0]
+    // Under a two-column "Date of issue | Valid until" heading, a lone date
+    // may be the ISSUE date with the expiry beside it lost to glare. That
+    // date is fine to approve on when it is in the future, but never to
+    // refuse a passport as expired on (9 Dec 2026).
+    const loneUnderTwoColumns = labelledExps.length === 1 && issueLabelOnLineBefore(input.text, labelledExps[0].index)
     const exp = mrz?.expiry ?? labelledExp ?? dates.filter((d) => plausibleExpiry(d) && (!dob || +d.date > +dob + 10 * 365.25 * 864e5)).sort((a, b) => +b.date - +a.date)[0]?.date
     expiryFound = !!exp
-    expiry = !exp ? "unknown" : exp >= today ? "pass" : mrz?.expiry || (labelledExp && sureRead) ? "fail" : "unknown"
+    expiry = !exp ? "unknown" : exp >= today ? "pass" : mrz?.expiry || (labelledExp && sureRead && !loneUnderTwoColumns) ? "fail" : "unknown"
   }
 
   const checks = { readable, document, number, name, age, expiry }
