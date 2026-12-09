@@ -208,7 +208,8 @@ async function getMeetup(
     yourItemId,
     /**
      * The counter limit (29 Nov 2026). `yoursLeft` 0 means the viewer may only
-     * propose `fairHub` (or cancel at no cost). Older clients ignore both.
+     * propose `fairHub` (or cancel at no cost). `yourFairHubLeft` 0 as well
+     * means they may only agree or cancel (9 Dec 2026). Older clients ignore these.
      */
     counters: counterState(trade, viewerIsSender),
     fairHub: wireFairHub(fairMeetupHub(hubs, named)),
@@ -290,18 +291,27 @@ async function proposeMeetup(
   // free. A plan past its 24-hour grace period can be rescheduled without
   // spending a counter; the exact-plan guard below still prevents stale writes.
   // A fresh pick or changing your own unanswered suggestion is not a counter.
+  //
+  // THE FAIR HUB IS ONE MORE SUGGESTION, NOT AN UNLIMITED ONE (9 Dec 2026).
+  // It used to be exempt from the cap outright, so once both sides were out of
+  // counters they could keep sending the fair hub back and forth with a new
+  // time, forever. Now each side gets exactly one fair-hub suggestion after
+  // its MAX_MEETUP_COUNTERS (the counter column goes to MAX + 1). After that
+  // the only moves left are Agree or cancel at no cost, so the back-and-forth
+  // always ends.
   const usedCounters = viewerIsSender ? trade.meetupCountersBySender : trade.meetupCountersByReceiver
   let isFairHubProposal = false
   if (countsAsCounter && usedCounters >= MAX_MEETUP_COUNTERS) {
     const yourItemId = viewerIsSender ? (trade.offeredItemId as string) : trade.requestedItemId
     const theirItemId = viewerIsSender ? trade.requestedItemId : (trade.offeredItemId as string)
     const fair = fairMeetupHub(await allHubs(prisma), await listingHubIds(prisma, yourItemId, theirItemId))
-    isFairHubProposal = !!fair && fair.hub.id === hubId
+    const fairHubLeft = usedCounters < MAX_MEETUP_COUNTERS + 1
+    isFairHubProposal = fairHubLeft && !!fair && fair.hub.id === hubId
     if (!isFairHubProposal) {
       return conflict(
-        fair
+        fair && fairHubLeft
           ? `You have suggested another meeting ${MAX_MEETUP_COUNTERS} times. To settle it, suggest ${fair.hub.name}, the fairest hub for both of you, or cancel the trade at no cost.`
-          : `You have suggested another meeting ${MAX_MEETUP_COUNTERS} times. Agree to the current plan, or cancel the trade at no cost.`,
+          : `You have used all your suggestions. Agree to the current plan, or cancel the trade at no cost.`,
         { rule: "MEETUP_COUNTER_LIMIT", plan: v1MeetupPlan(trade), fairHub: wireFairHub(fair), counters: counterState(trade, viewerIsSender) },
       )
     }
@@ -319,12 +329,13 @@ async function proposeMeetup(
       meetupAt: new Date(replaces.at),
       meetupProposedBySender: replaces.proposedBy === "sender",
       // Race-safe limit: two counters sent at once cannot both pass the check
-      // above and take this side past the cap. The fair hub is exempt.
-      ...(!countsAsCounter || isFairHubProposal
+      // above and take this side past the cap. The fair hub gets its one
+      // extra slot (MAX + 1), and no more.
+      ...(!countsAsCounter
         ? {}
         : viewerIsSender
-          ? { meetupCountersBySender: { lt: MAX_MEETUP_COUNTERS } }
-          : { meetupCountersByReceiver: { lt: MAX_MEETUP_COUNTERS } }),
+          ? { meetupCountersBySender: { lt: MAX_MEETUP_COUNTERS + (isFairHubProposal ? 1 : 0) } }
+          : { meetupCountersByReceiver: { lt: MAX_MEETUP_COUNTERS + (isFairHubProposal ? 1 : 0) } }),
     }
   } else if (trade.meetupHubId === null) {
     guard = { meetupHubId: null }
@@ -423,6 +434,12 @@ function counterState(
     max: MAX_MEETUP_COUNTERS,
     yoursLeft: Math.max(0, MAX_MEETUP_COUNTERS - mine),
     theirsLeft: Math.max(0, MAX_MEETUP_COUNTERS - theirs),
+    /**
+     * 9 Dec 2026: after the normal counters, each side may suggest the fair
+     * hub once (1), then only agree or cancel (0). Older clients ignore it.
+     */
+    yourFairHubLeft: mine <= MAX_MEETUP_COUNTERS ? 1 : 0,
+    theirFairHubLeft: theirs <= MAX_MEETUP_COUNTERS ? 1 : 0,
   }
 }
 
