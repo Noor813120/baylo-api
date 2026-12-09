@@ -247,11 +247,26 @@ export async function listingHubIds(
  */
 export const MAX_MEETUP_COUNTERS = 3
 
-/** A meetup plan is stale 24 hours after its scheduled time. */
+/**
+ * A meetup plan is stale 24 hours after its scheduled time: "I'm here" and the
+ * codes are refused from then on, so a missed meetup cannot be checked into
+ * days later. Until then a late meetup can still go ahead.
+ */
 export const MEETUP_PLAN_GRACE_MS = 24 * 60 * 60 * 1000
 
 export function meetupPlanExpired(at: Date, now = new Date()): boolean {
   return at.getTime() <= now.getTime() - MEETUP_PLAN_GRACE_MS
+}
+
+/**
+ * The plan's time has come and gone (9 Dec 2026). From this moment a new time
+ * can be suggested FREE (it spends no counter, even past the limit), and a
+ * suggestion nobody agreed to in time can no longer be agreed to. Rescheduling
+ * used to wait for the 24-hour expiry, so for a whole day after a missed
+ * meetup it cost a suggestion, or was impossible past the limit.
+ */
+export function meetupPlanPassed(at: Date, now = new Date()): boolean {
+  return at.getTime() <= now.getTime()
 }
 
 /** Great-circle distance in km. */
