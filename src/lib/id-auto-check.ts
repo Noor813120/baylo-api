@@ -57,6 +57,12 @@ export interface AutoCheckInput {
   sharpness: number
   selectedType: IdTypeDb
   typedNumber: string
+  /**
+   * `typedNumber` was read off this same photo (extractIdNumber), not typed
+   * by the person (10 Dec 2026). Its presence on the card then proves nothing
+   * about whose card it is, so it does not count towards "own card".
+   */
+  numberFromPhoto?: boolean
   accountName: string
   accountDob: Date | null
   today?: Date
@@ -86,6 +92,8 @@ export interface AutoCheckResult {
     bestOtherTypeScore: number
     governmentScore: number
     numberEdits: number | null
+    /** Where the number checked came from: typed by the person, or read off the photo. */
+    numberSource: "typed" | "photo"
     nameMatched: string
     dobFound: boolean
     dobMatchesAccount: boolean | null
@@ -374,6 +382,108 @@ export function readMrzName(raw: string): string | null {
   return null
 }
 
+// ── Reading the ID number off the card (10 Dec 2026) ────────────────────────
+//
+// So a person only picks the ID type and sends the photo. THE NUMBER READ
+// HERE BECOMES THE claimKey, the one-ID-one-account rule, so a misread is not
+// a small thing: the same card read two ways would hash two ways and could
+// verify two accounts. Hence:
+//   - a number is looked for only in the printed layout of the SELECTED type
+//     (or, on a passport, taken from the code line when its check digit holds);
+//   - exactly ONE distinct number must be found: two readings that disagree
+//     are no answer, and the person is asked to retake or type it;
+//   - the route still runs its one-character-away claim check on it.
+// Not finding a number never refuses an ID; the person can type it instead.
+// The layouts FIND a number; they are never used to reject a typed one (the
+// note on MIN_ID_NUMBER_LENGTH in @/lib/id-verification says why).
+
+/**
+ * The printed number's layout on each type: `9` a digit, `A` a letter, `-`
+ * where the card prints a dash or a space. Types with no fixed layout on the
+ * cards in circulation are found by their label instead (NUMBER_LABELS).
+ */
+export const NUMBER_LAYOUTS: Record<IdTypeDb, string[]> = {
+  NATIONAL_ID: ["9999-9999-9999-9999"], // PhilSys Card Number (PCN)
+  DRIVERS_LICENCE: ["A99-99-999999"],
+  PASSPORT: ["A9999999A", "AA9999999"], // since 2016, and the older brown/maroon books
+  UMID: ["9999-9999999-9"], // Common Reference Number (CRN)
+  PHILHEALTH: ["99-999999999-9"], // PhilHealth Identification Number (PIN)
+  POSTAL_ID: [],
+  VOTERS_ID: [],
+}
+/** The label printed before the number, for the types read that way. */
+export const NUMBER_LABELS: Record<IdTypeDb, string[]> = {
+  NATIONAL_ID: [], DRIVERS_LICENCE: [], PASSPORT: [], UMID: [], PHILHEALTH: [],
+  POSTAL_ID: ["PRN"],
+  VOTERS_ID: ["VIN"],
+}
+
+// Characters OCR reads in place of a digit, and in place of a letter.
+const AS_DIGIT: Record<string, string> = { O: "0", Q: "0", D: "0", I: "1", L: "1", S: "5", B: "8", Z: "2", G: "6" }
+const AS_LETTER: Record<string, string> = { "0": "O", "1": "I", "2": "Z", "5": "S", "8": "B" }
+const DIGIT_CLASS = "[0-9OQDILSBZG]"
+const LETTER_CLASS = "[A-Z01258]"
+
+function layoutRegex(layout: string): RegExp {
+  const body = layout
+    .split("-")
+    .map((g) => [...g].map((c) => (c === "9" ? DIGIT_CLASS : LETTER_CLASS)).join(""))
+    .join("[\\s.\\-\u2013\u2014]{0,2}")
+  return new RegExp(`(?<![A-Z0-9])${body}(?![A-Z0-9])`, "g")
+}
+
+/** A layout match as the number it most likely is, or null when it looks like a word. */
+function fromLayout(match: string, layout: string): string | null {
+  const shape = layout.replace(/-/g, "")
+  const chars = match.replace(/[^A-Z0-9]/g, "")
+  if (chars.length !== shape.length) return null
+  let out = ""
+  let realDigits = 0
+  let digitSlots = 0
+  for (let i = 0; i < shape.length; i++) {
+    const c = chars[i]
+    if (shape[i] === "9") {
+      digitSlots++
+      if (/[0-9]/.test(c)) realDigits++
+      out += AS_DIGIT[c] ?? c
+    } else {
+      out += AS_LETTER[c] ?? c
+    }
+  }
+  // Mostly real digits, or it is a run of words that happens to fit.
+  return realDigits >= Math.ceil(digitSlots * 0.75) ? out : null
+}
+
+/**
+ * The ID number printed on the card, normalised (letters and digits only), or
+ * null when it cannot be read with confidence: none found, or more than one
+ * distinct candidate.
+ */
+export function extractIdNumber(raw: string, type: IdTypeDb, today: Date = new Date()): string | null {
+  const upper = raw.toUpperCase()
+  // A passport's code line carries the number with a check digit: when that
+  // holds, it is the number, whatever the printed line above it looks like.
+  if (type === "PASSPORT") {
+    const n = readMrz(raw, today)?.number
+    if (n) return n.replace(/[^A-Z0-9]/g, "")
+  }
+  const found = new Set<string>()
+  for (const layout of NUMBER_LAYOUTS[type]) {
+    for (const m of upper.matchAll(layoutRegex(layout))) {
+      const n = fromLayout(m[0], layout)
+      if (n) found.add(n)
+    }
+  }
+  for (const label of NUMBER_LABELS[type]) {
+    const re = new RegExp(`(?<![A-Z])${label}(?![A-Z])[\\s:.#]*(?:NO\\.?\\s*)?([A-Z0-9](?:[A-Z0-9]|-(?=[A-Z0-9])){7,35})`, "g")
+    for (const m of upper.matchAll(re)) {
+      const n = m[1].replace(/[^A-Z0-9]/g, "")
+      if ((n.match(/[0-9]/g)?.length ?? 0) >= 6) found.add(n)
+    }
+  }
+  return found.size === 1 ? [...found][0] : null
+}
+
 const sameDay = (a: Date, b: Date) =>
   a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth() && a.getUTCDate() === b.getUTCDate()
 
@@ -452,7 +562,7 @@ export function autoCheckId(input: AutoCheckInput): AutoCheckResult {
     words.some((w) => similarity(w, p) >= NAME_TOKEN_MATCH) ||
     // A passport's code line spells every name part (see readMrzName).
     (!!mrzName && p.length >= 3 && substringEdits(p.replace(/[^A-Z]/g, ""), mrzName) <= (p.length >= 6 ? 1 : 0)))
-  const ownCard = (numberEdits !== null && numberEdits <= allowed + 1) || (parts.length > 0 && matched.length >= Math.min(2, parts.length))
+  const ownCard = (!input.numberFromPhoto && numberEdits !== null && numberEdits <= allowed + 1) || (parts.length > 0 && matched.length >= Math.min(2, parts.length))
   // A read good enough to refuse on: confident, plenty of text.
   const strongRead = readable === "pass" && input.ocrConfidence >= 70 && textChars >= 80
 
@@ -547,6 +657,7 @@ export function autoCheckId(input: AutoCheckInput): AutoCheckResult {
     bestOtherTypeScore: Math.round(bestOtherTypeScore * 100) / 100,
     governmentScore: Math.round(governmentScore * 100) / 100,
     numberEdits,
+    numberSource: input.numberFromPhoto ? "photo" as const : "typed" as const,
     nameMatched: `${matched.length}/${parts.length}`,
     dobFound: !!dob,
     dobMatchesAccount,
