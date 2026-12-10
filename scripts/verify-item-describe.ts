@@ -54,7 +54,10 @@ server.listen(0, async () => {
   ok(chooseCategory(model, d).category === "SPORTS", "fallback off: model's category kept even when unsure")
   process.env.AI_IDENTIFY_CATEGORY_FALLBACK = "on"
   ok(chooseCategory(model, d).category === "OTHER" && chooseCategory(model, d).by === "claude", "fallback on + unsure: Claude's category")
-  ok(chooseCategory({ ...model, confidence: 0.8 }, d).category === "SPORTS", "fallback on + sure: model's category")
+  process.env.AI_IDENTIFY_FALLBACK_BELOW = "0.65"
+  ok(chooseCategory({ ...model, confidence: 0.8 }, d).category === "SPORTS", "line 0.65 + model sure: model's category")
+  delete process.env.AI_IDENTIFY_FALLBACK_BELOW
+  ok(chooseCategory({ ...model, confidence: 0.99 }, d).category === "OTHER", "default line: Claude's category whenever Claude is sure")
   ok(chooseCategory(model, { ...d!, clear: false }).category === "SPORTS", "fallback on + unclear photo: model's category")
   ok(chooseCategory(model, null).category === "SPORTS", "no description: model's category")
   process.env.AI_IDENTIFY_FALLBACK_BELOW = "1"

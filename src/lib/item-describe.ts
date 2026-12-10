@@ -35,8 +35,9 @@ export const TITLE_MAX = 60
 /** The app's description box takes 1000; a suggestion should be short. */
 export const DESCRIPTION_MAX = 300
 /** Under this first-guess confidence, and with the fallback switched on, Claude's category is used.
- * 0.65: best line in the 10 Dec 2026 retrain with the category guide (88.8% per listing, models/category-report.md). */
-export const FALLBACK_BELOW = 0.65
+ * 1 (whenever Claude is sure): best in the 10 Dec 2026 retrain with the category guide
+ * (91.6% per listing, models/category-report.md). */
+export const FALLBACK_BELOW = 1
 const TIMEOUT_MS = 8_000
 
 export function describeEnabled(): boolean {
@@ -53,7 +54,8 @@ export function categoryFallbackEnabled(): boolean {
 export function fallbackLine(): number {
   const v = Number(process.env.AI_IDENTIFY_FALLBACK_BELOW)
   // 1 means whenever Claude is sure (a model confidence is always under 1).
-  return v > 0 && v <= 1 ? (v === 1 ? 1.01 : v) : FALLBACK_BELOW
+  const line = v > 0 && v <= 1 ? v : FALLBACK_BELOW
+  return line === 1 ? 1.01 : line
 }
 
 const outputSchema = z.object({
