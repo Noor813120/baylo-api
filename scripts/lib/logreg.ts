@@ -13,7 +13,8 @@ export function softmax(z: number[]): number[] {
 export const dot = (a: readonly number[], b: readonly number[]) => a.reduce((s, x, i) => s + x * b[i], 0)
 
 /** Multinomial logistic regression, balanced class weights, L2, full-batch gradient descent with momentum. */
-export function fit(rows: Row[], K: number, D: number) {
+// `l2` (10 Dec 2026): the regularisation strength, tunable by retrain --tune.
+export function fit(rows: Row[], K: number, D: number, opts: { l2?: number } = {}) {
   const W = Array.from({ length: K }, () => new Array(D).fill(0))
   const b = new Array(K).fill(0)
   const vW = Array.from({ length: K }, () => new Array(D).fill(0))
@@ -26,7 +27,7 @@ export function fit(rows: Row[], K: number, D: number) {
   const present = counts.filter((c) => c > 0).length
   const weight = counts.map((c) => (c > 0 ? total / (present * c) : 0))
   const SCALE = 10 // embeddings are unit length; scaled so the steps are sensible
-  const LR = 0.5, MOM = 0.9, L2 = 1e-3, EPOCHS = 400
+  const LR = 0.5, MOM = 0.9, L2 = opts.l2 ?? 1e-3, EPOCHS = 400
   for (let ep = 0; ep < EPOCHS; ep++) {
     const gW = Array.from({ length: K }, () => new Array(D).fill(0))
     const gb = new Array(K).fill(0)
