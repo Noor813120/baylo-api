@@ -1,7 +1,8 @@
 // Shared by the photo-model training scripts (2 Dec 2026): multinomial
 // logistic regression on unit-length CLIP embeddings, and its helpers.
 
-export type Row = { item: string; cat: number; e: number[] }
+/** `w` (10 Dec 2026): how much the row counts, 1 when absent; outside photos train at less than Baylo's own. */
+export type Row = { item: string; cat: number; e: number[]; w?: number; /** the mirrored photo's embedding */ ef?: number[]; url?: string }
 
 export function softmax(z: number[]): number[] {
   const m = Math.max(...z)
@@ -18,9 +19,12 @@ export function fit(rows: Row[], K: number, D: number) {
   const vW = Array.from({ length: K }, () => new Array(D).fill(0))
   const vb = new Array(K).fill(0)
   const counts = new Array(K).fill(0)
-  rows.forEach((r) => counts[r.cat]++)
+  // Weighted counts, so balancing sees a half-weight photo as half a photo.
+  // With no `w` anywhere this is the plain count, as before.
+  rows.forEach((r) => (counts[r.cat] += r.w ?? 1))
+  const total = counts.reduce((a, b) => a + b, 0)
   const present = counts.filter((c) => c > 0).length
-  const weight = counts.map((c) => (c > 0 ? rows.length / (present * c) : 0))
+  const weight = counts.map((c) => (c > 0 ? total / (present * c) : 0))
   const SCALE = 10 // embeddings are unit length; scaled so the steps are sensible
   const LR = 0.5, MOM = 0.9, L2 = 1e-3, EPOCHS = 400
   for (let ep = 0; ep < EPOCHS; ep++) {
@@ -29,7 +33,7 @@ export function fit(rows: Row[], K: number, D: number) {
     for (const r of rows) {
       const x = r.e.map((v) => v * SCALE)
       const p = softmax(W.map((w, k) => dot(w, x) + b[k]))
-      const sw = weight[r.cat]
+      const sw = weight[r.cat] * (r.w ?? 1)
       for (let k = 0; k < K; k++) {
         const g = sw * (p[k] - (k === r.cat ? 1 : 0))
         if (g === 0) continue
@@ -40,10 +44,10 @@ export function fit(rows: Row[], K: number, D: number) {
     }
     for (let k = 0; k < K; k++) {
       for (let d = 0; d < D; d++) {
-        vW[k][d] = MOM * vW[k][d] - LR * (gW[k][d] / rows.length + L2 * W[k][d])
+        vW[k][d] = MOM * vW[k][d] - LR * (gW[k][d] / total + L2 * W[k][d])
         W[k][d] += vW[k][d]
       }
-      vb[k] = MOM * vb[k] - LR * (gb[k] / rows.length)
+      vb[k] = MOM * vb[k] - LR * (gb[k] / total)
       b[k] += vb[k]
     }
   }
