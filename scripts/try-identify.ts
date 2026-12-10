@@ -1,24 +1,31 @@
 // Try /api/ai/identify on photos from this computer (10 Dec 2026):
 //   npm run try:identify -- pen.jpg "D:\photos\mini fan.jpg"
+//   npm run try:identify -- D:\photos        (every photo in the folder)
 // Same steps as the route: the Baylo photo model, then Claude for the title,
 // description and (with the backup on, as here) the category when the model
 // is unsure. Needs ANTHROPIC_API_KEY in .env for the Claude part; without it
 // only the model's answer is shown. Nothing is saved or posted.
-import { readFileSync, existsSync } from "node:fs"
+import { readFileSync, existsSync, readdirSync, statSync } from "node:fs"
+import { join } from "node:path"
 import { classifyPhoto } from "../src/lib/item-classifier"
 import { chooseCategory, describeListingPhoto, fallbackLine } from "../src/lib/item-describe"
 
 async function main() {
-  const files = process.argv.slice(2)
+  // A folder stands for every photo in it.
+  const files = process.argv.slice(2).flatMap((a) =>
+    existsSync(a) && statSync(a).isDirectory()
+      ? readdirSync(a).filter((n) => /\.(jpe?g|png|webp|heic|heif)$/i.test(n)).map((n) => join(a, n))
+      : [a],
+  )
   if (files.length === 0) {
-    console.log('Give one or more photos: npm run try:identify -- pen.jpg "D:\\photos\\mini fan.jpg"')
+    console.log('Give photos or a folder of photos: npm run try:identify -- D:\\photos')
     process.exit(1)
   }
   // As deployed: the backup on, at the server's line unless .env says otherwise.
   process.env.AI_IDENTIFY_CATEGORY_FALLBACK ??= "on"
   for (const f of files) {
     console.log(`\n${f}`)
-    if (!existsSync(f)) { console.log("  not found"); continue }
+    if (!existsSync(f)) { console.log(`  not found: is the path right? (dir "${f}" in PowerShell to check)`); continue }
     const buf = readFileSync(f)
     const model = await classifyPhoto(buf)
     if (!model) { console.log("  the photo model could not read this file"); continue }
