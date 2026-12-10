@@ -58,7 +58,9 @@ const EXTERNAL_LABELS = resolve(__dirname, "../ml-data/external-labels.json")
 const LABEL_REVIEW = resolve(__dirname, "../ml-data/label-review.csv")
 const CLAUDE_FALLBACK = process.argv.includes("--claude-fallback")
 const CLAUDE_ANSWERS = resolve(__dirname, "../ml-data/claude-categories.json")
-const FALLBACK_LINES = [0.35, 0.45, 0.55, 0.65]
+// 1 = whenever Claude is sure (identify calls Claude for every photo anyway,
+// for the title and description, so a higher line costs nothing extra).
+const FALLBACK_LINES = [0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 1]
 
 import { dot, fit, softmax, type Row } from "./lib/logreg"
 
@@ -291,8 +293,8 @@ async function main() {
         const order = p.map((x, k) => [x, k]).sort((a, b) => b[0] - a[0])
         return { photos, conf: order[0][0], top: order[0][1], top3: order.slice(0, 3).map(([x, k]) => ({ category: cats[k], confidence: x })) }
       })
-      const ask = read.filter((r) => r.conf < Math.max(...FALLBACK_LINES) && r.photos[0].url && !answers[r.photos[0].url!])
-      console.log(`[retrain] asking Claude about ${ask.length} unsure listings ...`)
+      const ask = read.filter((r) => r.photos[0].url && !answers[r.photos[0].url!])
+      console.log(`[retrain] asking Claude about ${ask.length} listings ...`)
       // Each failure is printed with its reason, and tried up to three times;
       // a listing Claude never answers counts as the model's answer, so a
       // gap only ever understates the backup. Rerun to fill gaps: answers
@@ -317,19 +319,23 @@ async function main() {
         if (!answers[url]) { missed++; console.log(`  no Claude answer for ${r.photos[0].item}: ${why}`) }
       }
       writeFileSync(CLAUDE_ANSWERS, JSON.stringify(answers))
-      const unsure = read.filter((r) => r.conf < Math.max(...FALLBACK_LINES)).length
-      console.log(`[retrain] Claude answered ${unsure - missed} of ${unsure} unsure listings${missed ? ` (${missed} counted as the model's answer; rerun to retry them)` : ""}`)
+      const unsure = read.length
+      console.log(`[retrain] Claude answered ${unsure - missed} of ${unsure} listings${missed ? ` (${missed} counted as the model's answer; rerun to retry them)` : ""}`)
+      let bestRight = -1, bestLine = 0
       fallbackRows = FALLBACK_LINES.map((line) => {
         let right = 0, sent = 0
         for (const r of read) {
-          const a = r.conf < line ? answers[r.photos[0].url ?? ""] : undefined
+          const a = line >= 1 || r.conf < line ? answers[r.photos[0].url ?? ""] : undefined
           const guess = a && a.clear ? cats.indexOf(a.category) : r.top
           if (a && a.clear) sent++
           if (guess === r.photos[0].cat) right++
         }
-        console.log(`  with Claude under ${Math.round(line * 100)}%: ${((right / L) * 100).toFixed(1)}% top-1 (${sent} of ${L} listings decided by Claude)`)
-        return `| Under ${Math.round(line * 100)}%${line === FALLBACK_BELOW ? " (identify's default)" : ""} | **${((right / L) * 100).toFixed(1)}%** | ${sent} of ${L} (${((sent / L) * 100).toFixed(0)}%) |`
+        const name = line >= 1 ? "always (when Claude is sure)" : `under ${Math.round(line * 100)}%`
+        console.log(`  with Claude ${name}: ${((right / L) * 100).toFixed(1)}% top-1 (${sent} of ${L} listings decided by Claude)`)
+        if (right > bestRight) { bestRight = right; bestLine = line }
+        return `| ${name[0].toUpperCase() + name.slice(1)}${line === FALLBACK_BELOW ? " (identify's default)" : ""} | **${((right / L) * 100).toFixed(1)}%** | ${sent} of ${L} (${((sent / L) * 100).toFixed(0)}%) |`
       })
+      if (bestLine > 0) console.log(`[retrain] best: AI_IDENTIFY_FALLBACK_BELOW=${bestLine} -> ${((bestRight / L) * 100).toFixed(1)}% top-1 per listing`)
     }
   }
 

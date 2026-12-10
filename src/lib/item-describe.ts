@@ -50,7 +50,8 @@ export function categoryFallbackEnabled(): boolean {
  */
 export function fallbackLine(): number {
   const v = Number(process.env.AI_IDENTIFY_FALLBACK_BELOW)
-  return v > 0 && v < 1 ? v : FALLBACK_BELOW
+  // 1 means whenever Claude is sure (a model confidence is always under 1).
+  return v > 0 && v <= 1 ? (v === 1 ? 1.01 : v) : FALLBACK_BELOW
 }
 
 const outputSchema = z.object({
