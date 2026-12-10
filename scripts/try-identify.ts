@@ -5,22 +5,19 @@
 // description and (with the backup on, as here) the category when the model
 // is unsure. Needs ANTHROPIC_API_KEY in .env for the Claude part; without it
 // only the model's answer is shown. Nothing is saved or posted.
-import { readFileSync, existsSync, readdirSync, statSync } from "node:fs"
-import { join } from "node:path"
+import { readFileSync, existsSync } from "node:fs"
+import { photoFiles } from "./lib/photo-files"
 import { classifyPhoto } from "../src/lib/item-classifier"
 import { chooseCategory, describeListingPhoto, fallbackLine } from "../src/lib/item-describe"
 
 async function main() {
   // A folder stands for every photo in it.
-  const files = process.argv.slice(2).flatMap((a) =>
-    existsSync(a) && statSync(a).isDirectory()
-      ? readdirSync(a).filter((n) => /\.(jpe?g|png|webp|heic|heif)$/i.test(n)).map((n) => join(a, n))
-      : [a],
-  )
-  if (files.length === 0) {
+  const files = photoFiles(process.argv.slice(2))
+  if (process.argv.length <= 2) {
     console.log('Give photos or a folder of photos: npm run try:identify -- D:\\photos')
     process.exit(1)
   }
+  if (files.length === 0) process.exit(1)
   // As deployed: the backup on, at the server's line unless .env says otherwise.
   process.env.AI_IDENTIFY_CATEGORY_FALLBACK ??= "on"
   for (const f of files) {
