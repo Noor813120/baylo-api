@@ -76,7 +76,8 @@ server.listen(0, async () => {
   ok(medicineVerdict(blockedByModel, d).blocked && !medicineVerdict(allowedByModel, { ...d!, medicine: true }).blocked, "switched off: the model alone")
   delete process.env.AI_IDENTIFY_MEDICINE_SECOND_OPINION
   ok(medicineVerdict({ medicine: null }, d).blocked === false, "no medicine model: not blocked")
-  ok(chooseCategory(model, { ...d!, clear: false }).category === "SPORTS", "fallback on + unclear photo: model's category")
+  ok(chooseCategory(model, { ...d!, clear: false }).category === "OTHER", "fallback on + unclear photo + model at 30%: Claude's category (default line 0.5)")
+  ok(chooseCategory({ ...model, confidence: 0.6 }, { ...d!, clear: false }).category === "SPORTS", "fallback on + unclear photo + model at 60%: model's category")
   ok(chooseCategory(model, null).category === "SPORTS", "no description: model's category")
   process.env.AI_IDENTIFY_FALLBACK_BELOW = "1"
   ok(chooseCategory({ ...model, confidence: 0.99 }, d).category === "OTHER", "line 1: Claude's category whenever Claude is sure")
@@ -86,7 +87,7 @@ server.listen(0, async () => {
   ok(chooseCategory({ ...model, confidence: 0.3 }, { ...d!, clear: false }).by === "claude", "unclear line 0.5 + model at 30%: Claude's category")
   ok(chooseCategory({ ...model, confidence: 0.6 }, { ...d!, clear: false }).by === "baylo-model", "unclear line 0.5 + model at 60%: model's category")
   process.env.AI_IDENTIFY_UNCLEAR_BELOW = "junk"
-  ok(chooseCategory({ ...model, confidence: 0.01 }, { ...d!, clear: false }).by === "baylo-model", "unclear line not a number: default (never)")
+  ok(chooseCategory({ ...model, confidence: 0.4 }, { ...d!, clear: false }).by === "claude" && chooseCategory({ ...model, confidence: 0.6 }, { ...d!, clear: false }).by === "baylo-model", "unclear line not a number: default line 0.5")
   delete process.env.AI_IDENTIFY_UNCLEAR_BELOW
   delete process.env.AI_IDENTIFY_CATEGORY_FALLBACK
   // failures

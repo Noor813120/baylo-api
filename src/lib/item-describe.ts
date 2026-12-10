@@ -64,10 +64,11 @@ export function fallbackLine(): number {
  * When Claude says the photo is not one clear item (a binder of cards, a
  * shelf with books, a set of things), its category is still used when the
  * photo model is under this line (10 Dec 2026: of the 9 such listings still
- * wrong, Claude had 5 right). 0 = never; AI_IDENTIFY_UNCLEAR_BELOW (0..1)
- * overrides it.
+ * wrong, Claude had 5 right). Measured on the 215 listings: never 92.1%,
+ * under 0.4 94.0%, under 0.5 to 0.7 94.4%; the lowest best line is the
+ * default. 0 = never; AI_IDENTIFY_UNCLEAR_BELOW (0..1) overrides it.
  */
-export const UNCLEAR_BELOW = 0
+export const UNCLEAR_BELOW = 0.5
 export function unclearLine(): number {
   const raw = process.env.AI_IDENTIFY_UNCLEAR_BELOW
   const v = Number(raw)
