@@ -60,6 +60,21 @@ export function fallbackLine(): number {
   return line === 1 ? 1.01 : line
 }
 
+/**
+ * When Claude says the photo is not one clear item (a binder of cards, a
+ * shelf with books, a set of things), its category is still used when the
+ * photo model is under this line (10 Dec 2026: of the 9 such listings still
+ * wrong, Claude had 5 right). Measured on the 215 listings: never 92.1%,
+ * under 0.4 94.0%, under 0.5 to 0.7 94.4%; the lowest best line is the
+ * default. 0 = never; AI_IDENTIFY_UNCLEAR_BELOW (0..1) overrides it.
+ */
+export const UNCLEAR_BELOW = 0.5
+export function unclearLine(): number {
+  const raw = process.env.AI_IDENTIFY_UNCLEAR_BELOW
+  const v = Number(raw)
+  return raw !== undefined && raw.trim() !== "" && v >= 0 && v <= 1 ? v : UNCLEAR_BELOW
+}
+
 const outputSchema = z.object({
   title: z.string(),
   description: z.string(),
@@ -77,24 +92,24 @@ const outputSchema = z.object({
  */
 export const CATEGORY_GUIDE = [
   "ACCESSORIES: jewellery, watches, keychains, hair clips and hair accessories, wallets, belts, sunglasses, phone cases.",
-  "ART: paintings, prints, drawings, handmade crafts, art supplies, sketchbooks, stickers, design work.",
-  "BAGS: bags, backpacks, purses, pouches, luggage.",
+  "ART: paintings, prints, drawings, handmade crafts, hand-carved or handmade figurines and sculptures, art supplies, sketchbooks (spiral ones too), stickers and sticker sets, design work.",
+  "BAGS: bags, backpacks, purses, pouches, luggage, including plush, fluffy and novelty bags.",
   "BEAUTY: makeup, skincare, perfume, and grooming tools such as hair dryers and straighteners.",
   "BIKES: bicycles, bike parts and bike gear such as helmets, lights and locks.",
   "BOOKS: books, textbooks, comics, magazines.",
   "CLOTHING: clothes, shoes, hats.",
-  "COLLECTIBLES: things kept to collect: trading cards, photocards, figures, die-cast car collections, coins, stamps, vintage signs and memorabilia.",
-  "ELECTRONICS: gadgets and appliances: phones, laptops, computer parts, calculators, speakers, electric fans (mini and handheld fans too), refrigerators and freezers, kitchen appliances.",
+  "COLLECTIBLES: things kept to collect: trading cards and card binders, photocards, toy and anime figures, collections of die-cast or toy cars (such as Hot Wheels), coins, stamps, vintage signs and memorabilia.",
+  "ELECTRONICS: gadgets and appliances: phones, laptops, computer parts, calculators, speakers, electric fans (mini and handheld fans too), refrigerators and freezers, electric kitchen appliances.",
   "FOOD: food and drinks.",
-  "FURNITURE: tables, chairs, beds, cabinets, shelves and bookshelves (also when books are on them).",
+  "FURNITURE: tables, chairs, beds, cabinets, shelves and bookshelves (also when books are on them). Storage bins and boxes are OTHER.",
   "GAMING: video game consoles, video games, controllers.",
   "MUSIC: musical instruments, vinyl records, CDs, cassettes.",
-  "OTHER: school and office supplies (pens, pencils, notebooks, rulers, folders), services such as tutoring or repairs, and anything no other category fits.",
+  "OTHER: school and office supplies (pens, pencils, notebooks, rulers, folders; sketchbooks are ART), household and kitchen items that are not electric (manual grinders, rice dispensers, storage bins and containers), services such as tutoring or repairs, and anything no other category fits.",
   "PETS: pet supplies: crates, cages, leashes, pet beds, pet food.",
   "PLANTS: plants, seeds, pots, gardening supplies.",
   "SPORTS: sports, fitness and outdoor gear: balls, dumbbells, camping tents, life vests, fishing rods.",
   "TOOLS: hand and power tools, ladders, hardware, work equipment such as fishing nets.",
-  "TOYS: toys, plush toys, board games, card games, puzzles.",
+  "TOYS: toys, plush toys, board games, card games, puzzles. A collection of toy cars, cards or figures is COLLECTIBLES.",
 ]
 
 const SYSTEM = [
@@ -196,11 +211,12 @@ export async function describeListingPhoto(image: Buffer, model: Pick<Classifica
 }
 
 /**
- * The category identify answers with: the model's, unless the fallback is on,
- * the model is unsure, and Claude read the photo clearly.
+ * The category identify answers with: the model's, unless the fallback is on
+ * and the model is under the line: fallbackLine() when Claude read the photo
+ * clearly, unclearLine() when it did not.
  */
 export function chooseCategory(model: Pick<Classification, "category" | "confidence">, d: Description | null): { category: string; by: "baylo-model" | "claude" } {
-  if (d && d.clear && categoryFallbackEnabled() && model.confidence < fallbackLine() && d.claudeCategory !== model.category) {
+  if (d && categoryFallbackEnabled() && d.claudeCategory !== model.category && model.confidence < (d.clear ? fallbackLine() : unclearLine())) {
     return { category: d.claudeCategory, by: "claude" }
   }
   return { category: model.category, by: "baylo-model" }

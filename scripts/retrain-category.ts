@@ -45,7 +45,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import prisma from "../src/lib/prisma"
 import { embedPhoto, embedPhotoFlipped, meanProbs } from "../src/lib/item-classifier"
-import { describeEnabled, describeListingPhoto, FALLBACK_BELOW, PROMPT_VERSION } from "../src/lib/item-describe"
+import { describeEnabled, describeListingPhoto, FALLBACK_BELOW, PROMPT_VERSION, UNCLEAR_BELOW } from "../src/lib/item-describe"
 import { parseCsv, toCsv } from "./lib/csv"
 import { CATEGORY_PROMPTS } from "./lib/category-prompts"
 
@@ -65,6 +65,8 @@ const MISSES_CSV = resolve(__dirname, "../ml-data/misses.csv")
 // 1 = whenever Claude is sure (identify calls Claude for every photo anyway,
 // for the title and description, so a higher line costs nothing extra).
 const FALLBACK_LINES = [0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 1]
+// For photos Claude calls unclear (10 Dec 2026): 0 = never use Claude there.
+const UNCLEAR_LINES = [0, 0.3, 0.4, 0.5, 0.6, 0.7]
 
 import { dot, fit, softmax, type Row } from "./lib/logreg"
 
@@ -359,6 +361,24 @@ async function main() {
         return `| ${name[0].toUpperCase() + name.slice(1)}${line === FALLBACK_BELOW ? " (identify's default)" : ""} | **${((right / L) * 100).toFixed(1)}%** | ${sent} of ${L} (${((sent / L) * 100).toFixed(0)}%) |`
       })
       if (bestLine > 0) console.log(`[retrain] best: AI_IDENTIFY_FALLBACK_BELOW=${bestLine} -> ${((bestRight / L) * 100).toFixed(1)}% top-1 per listing`)
+      // Unclear photos (10 Dec 2026): Claude's category even when it says the
+      // photo is not one clear item, when the model is under the line. A tie
+      // keeps the lower line (fewer changes).
+      const pick = (r: (typeof read)[number], uLine: number) => {
+        const a = bestLine >= 1 || r.conf < bestLine ? answers[r.photos[0].url ?? ""] : undefined
+        if (a && a.clear) return { guess: cats.indexOf(a.category), by: "claude" }
+        const u = answers[r.photos[0].url ?? ""]
+        if (u && !u.clear && r.conf < uLine) return { guess: cats.indexOf(u.category), by: "claude (unclear photo)" }
+        return { guess: r.top, by: "model" }
+      }
+      let bestUnclear = 0, bestURight = -1
+      for (const uLine of UNCLEAR_LINES) {
+        const right = read.filter((r) => pick(r, uLine).guess === r.photos[0].cat).length
+        const sent = read.filter((r) => pick(r, uLine).by === "claude (unclear photo)").length
+        console.log(`  unclear photos to Claude ${uLine === 0 ? "never" : `under ${Math.round(uLine * 100)}%`}: ${((right / L) * 100).toFixed(1)}% top-1 (${sent} unclear listings decided by Claude)`)
+        if (right > bestURight) { bestURight = right; bestUnclear = uLine }
+      }
+      console.log(`[retrain] best: AI_IDENTIFY_UNCLEAR_BELOW=${bestUnclear} -> ${((bestURight / L) * 100).toFixed(1)}% top-1 per listing${bestUnclear === UNCLEAR_BELOW ? " (identify's default)" : ""}`)
       // Medicine (10 Dec 2026): identify lets Claude decide when it sees the
       // photo clearly, so a real listing Claude calls medicine would now be
       // BLOCKED. These are the false blocks to look at (none is the goal).
@@ -373,11 +393,10 @@ async function main() {
       const titles = new Map(items.map((it) => [it.id, it.title]))
       const misses: string[][] = []
       for (const r of read) {
-        const a = bestLine >= 1 || r.conf < bestLine ? answers[r.photos[0].url ?? ""] : undefined
-        const guess = a && a.clear ? cats.indexOf(a.category) : r.top
+        const { guess, by } = pick(r, bestUnclear)
         if (guess === r.photos[0].cat) continue
         const ans = answers[r.photos[0].url ?? ""]
-        misses.push([r.photos[0].item, titles.get(r.photos[0].item) ?? "", r.photos[0].url ?? "", cats[r.photos[0].cat], cats[r.top], String(Math.round(r.conf * 100)), ans ? ans.category : "", ans ? (ans.clear ? "yes" : "no") : "", a && a.clear ? "claude" : "model"])
+        misses.push([r.photos[0].item, titles.get(r.photos[0].item) ?? "", r.photos[0].url ?? "", cats[r.photos[0].cat], cats[r.top], String(Math.round(r.conf * 100)), ans ? ans.category : "", ans ? (ans.clear ? "yes" : "no") : "", by])
       }
       writeFileSync(MISSES_CSV, toCsv(["item", "title", "photo", "label", "model", "model_pct", "claude", "claude_sure", "used"], misses))
       console.log(`[retrain] wrote ml-data/misses.csv: the ${misses.length} listings still wrong`)
