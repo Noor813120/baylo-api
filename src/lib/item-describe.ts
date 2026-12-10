@@ -44,7 +44,9 @@ export function describeEnabled(): boolean {
   return process.env.AI_IDENTIFY_DESCRIBE !== "off" && Boolean(process.env.ANTHROPIC_API_KEY)
 }
 export function categoryFallbackEnabled(): boolean {
-  return process.env.AI_IDENTIFY_CATEGORY_FALLBACK === "on"
+  // "on", and the other ways people write it in a settings screen (10 Dec 2026:
+  // it was set to 1 on Vercel and silently stayed off).
+  return ["on", "1", "true", "yes"].includes((process.env.AI_IDENTIFY_CATEGORY_FALLBACK ?? "").trim().toLowerCase())
 }
 /**
  * The confidence line for the fallback: FALLBACK_BELOW, or
