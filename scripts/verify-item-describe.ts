@@ -12,7 +12,7 @@
 import http from "node:http"
 import sharp from "sharp"
 let lastBody: any = null
-let reply: any = { title: "  Blue   insulated tumbler with handle and straw, 40 oz, Stanley Quencher style extra words here ", description: "A blue stainless steel tumbler with a handle and a straw.", category: "OTHER", clear: true }
+let reply: any = { title: "  Blue   insulated tumbler with handle and straw, 40 oz, Stanley Quencher style extra words here ", description: "A blue stainless steel tumbler with a handle and a straw.", category: "OTHER", clear: true, medicine: false }
 let status = 200
 const server = http.createServer((req, res) => {
   let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => {
@@ -29,7 +29,7 @@ server.listen(0, async () => {
   const port = (server.address() as any).port
   process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${port}`
   process.env.ANTHROPIC_API_KEY = "test-dummy"
-  const { describeListingPhoto, chooseCategory, TITLE_MAX, CATEGORIES, CATEGORY_GUIDE, PROMPT_VERSION, tidyTitle } = await import("@/lib/item-describe")
+  const { describeListingPhoto, chooseCategory, medicineVerdict, TITLE_MAX, CATEGORIES, CATEGORY_GUIDE, PROMPT_VERSION, tidyTitle } = await import("@/lib/item-describe")
   ok(tidyTitle("School uniform set: dark green blazer, white blouse, plaid skirt") === "School uniform set: dark green blazer, white blouse", "long title cut at a clause")
   ok(tidyTitle("Ceiling-mounted motion sensor unit with two round sensor heads") === "Ceiling-mounted motion sensor unit with two round sensor", "no clause: cut at a word as before")
   ok(tidyTitle("Blue ballpoint pen with brass tip") === "Blue ballpoint pen with brass tip", "short title untouched")
@@ -58,6 +58,19 @@ server.listen(0, async () => {
   ok(chooseCategory({ ...model, confidence: 0.8 }, d).category === "SPORTS", "line 0.65 + model sure: model's category")
   delete process.env.AI_IDENTIFY_FALLBACK_BELOW
   ok(chooseCategory({ ...model, confidence: 0.99 }, d).category === "OTHER", "default line: Claude's category whenever Claude is sure")
+  // medicine: Claude's second opinion on the photo model's block
+  ok(d!.medicine === false, "Claude's medicine answer is read")
+  ok(/medicine: true if the item is medicine/.test(lastBody.system), "prompt asks about medicine")
+  const blockedByModel = { medicine: { score: 0.7, blocked: true } }
+  ok(medicineVerdict({ medicine: { score: 0.2, blocked: false } }, { ...d!, medicine: true }).blocked === false, "model lets it through: Claude never adds a block")
+  ok(medicineVerdict(blockedByModel, d).blocked === false && medicineVerdict(blockedByModel, d).overruledByClaude, "model blocks, Claude clearly says not medicine (a pen): not blocked")
+  ok(medicineVerdict(blockedByModel, { ...d!, medicine: true }).blocked, "model blocks, Claude says medicine: blocked")
+  ok(medicineVerdict(blockedByModel, { ...d!, clear: false }).blocked, "model blocks, photo unclear to Claude: blocked")
+  ok(medicineVerdict(blockedByModel, null).blocked, "model blocks, no answer from Claude: blocked")
+  process.env.AI_IDENTIFY_MEDICINE_SECOND_OPINION = "off"
+  ok(medicineVerdict(blockedByModel, d).blocked, "second opinion off: the model alone, blocked")
+  delete process.env.AI_IDENTIFY_MEDICINE_SECOND_OPINION
+  ok(medicineVerdict({ medicine: null }, d).blocked === false, "no medicine model: not blocked")
   ok(chooseCategory(model, { ...d!, clear: false }).category === "SPORTS", "fallback on + unclear photo: model's category")
   ok(chooseCategory(model, null).category === "SPORTS", "no description: model's category")
   process.env.AI_IDENTIFY_FALLBACK_BELOW = "1"

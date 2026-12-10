@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { photoFiles } from "./lib/photo-files"
 import { classifyPhoto } from "../src/lib/item-classifier"
-import { chooseCategory, describeListingPhoto, fallbackLine } from "../src/lib/item-describe"
+import { chooseCategory, describeListingPhoto, fallbackLine, medicineVerdict } from "../src/lib/item-describe"
 
 // The everyday things a student would list, and two that were mixed up before
 // (a fan once came out as "wifi").
@@ -80,6 +80,7 @@ async function main() {
     files = photoFiles(args)
   }
   if (files.length === 0) process.exit(1)
+  const tally = { photos: 0, modelBlocked: 0, overruled: 0, blocked: 0, claudeMedicine: 0 }
   // As deployed: the backup on, at the server's line unless .env says otherwise.
   process.env.AI_IDENTIFY_CATEGORY_FALLBACK ??= "on"
   for (const f of files) {
@@ -88,8 +89,20 @@ async function main() {
     const buf = readFileSync(f)
     const model = await classifyPhoto(buf)
     if (!model) { console.log("  the photo model could not read this file"); continue }
-    if (model.medicine?.blocked) { console.log(`  blocked: looks like medicine, score ${Math.round(model.medicine.score * 100)}% (the app refuses these)`); continue }
     const words = await describeListingPhoto(buf, model)
+    // The medicine decision, as the route makes it: the photo model, then
+    // Claude's second opinion when the model would block.
+    const med = medicineVerdict(model, words)
+    const medPct = Math.round((model.medicine?.score ?? 0) * 100)
+    const claudeMed = words ? (words.medicine ? "medicine" : "not medicine") : "no answer"
+    tally.photos++
+    if (model.medicine?.blocked) tally.modelBlocked++
+    if (med.blocked) tally.blocked++
+    if (med.overruledByClaude) tally.overruled++
+    if (words?.medicine) tally.claudeMedicine++
+    if (med.blocked) { console.log(`  BLOCKED as medicine: model ${medPct}%, Claude says ${claudeMed} (the app refuses these)`); continue }
+    if (med.overruledByClaude) console.log(`  medicine: model ${medPct}% would block, Claude says not medicine -> NOT blocked`)
+    else console.log(`  medicine: model ${medPct}% (under the line), Claude says ${claudeMed}`)
     const chosen = chooseCategory(model, words)
     console.log(`  model:    ${model.category} ${Math.round(model.confidence * 100)}%  (top 3: ${model.top3.map((t) => `${t.category} ${Math.round(t.confidence * 100)}%`).join(", ")})`)
     if (words) {
@@ -101,6 +114,9 @@ async function main() {
       console.log(`  title:    ${model.name}  (the model's name list)`)
     }
     console.log(`  => the app shows: ${chosen.category}  (decided by ${chosen.by === "claude" ? "Claude" : "the model"}; Claude steps in under ${Math.round(Math.min(fallbackLine(), 1) * 100)}%)`)
+  }
+  if (tally.photos > 1) {
+    console.log(`\n${tally.photos} photos: the photo model would block ${tally.modelBlocked} as medicine; Claude overruled ${tally.overruled}; finally BLOCKED ${tally.blocked}. Claude saw medicine in ${tally.claudeMedicine}.`)
   }
 }
 
