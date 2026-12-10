@@ -24,10 +24,9 @@
 // Cost: about US$0.10 per 1,000 listings.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
-import Anthropic from "@anthropic-ai/sdk"
 import prisma from "../src/lib/prisma"
 import { CATEGORIES } from "../src/lib/item-describe"
-import { labelPhoto, pool, type Category } from "./lib/claude-label"
+import { labelPhoto, pool, why, type Category } from "./lib/claude-label"
 import { parseCsv, toCsv } from "./lib/csv"
 
 const DATA = resolve(__dirname, "../ml-data")
@@ -65,7 +64,7 @@ async function main() {
       if (++done % 25 === 0) { writeFileSync(ANSWERS, JSON.stringify(answers)); console.log(`  ${done} done ...`) }
     } catch (e) {
       failed++
-      console.warn(`  skipped ${l.id}: ${e instanceof Anthropic.APIError ? `API ${e.status}` : e instanceof Error ? e.message : "error"}`)
+      console.warn(`  skipped ${l.id}: ${why(e)}`)
     }
   })
   writeFileSync(ANSWERS, JSON.stringify(answers))

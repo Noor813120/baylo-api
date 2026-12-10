@@ -22,8 +22,7 @@
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs"
 import { join, relative, resolve } from "node:path"
-import Anthropic from "@anthropic-ai/sdk"
-import { labelPhoto, pool, type Category } from "./lib/claude-label"
+import { labelPhoto, pool, why, type Category } from "./lib/claude-label"
 
 const OUT = resolve(__dirname, "../ml-data/external-labels.json")
 const arg = (name: string) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined }
@@ -77,7 +76,7 @@ async function main() {
   }
   console.log(`[label] labelling ${todo.length} new photos, ${CONCURRENCY} at a time`)
 
-  let done = 0, failed = 0, inTok = 0, outTok = 0
+  let done = 0, failed = 0, inTok = 0, outTok = 0, stopped = false
   const save = () => { mkdirSync(resolve(__dirname, "../ml-data"), { recursive: true }); writeFileSync(OUT, JSON.stringify(labels)) }
   await pool(todo, CONCURRENCY, async (job) => {
     try {
@@ -88,8 +87,15 @@ async function main() {
       if (++done % 50 === 0) { save(); console.log(`  ${done} labelled ...`) }
     } catch (e) {
       failed++
-      const status = e instanceof Anthropic.APIError ? ` ${e.status}` : ""
-      console.warn(`  skipped ${relative(DIR!, job.file)}: ${e instanceof Error ? e.name : "error"}${status}`)
+      console.warn(`  skipped ${relative(DIR!, job.file)}: ${why(e)}`)
+      // Ten failures in a row with nothing labelled is not one bad photo:
+      // stop, rather than spend twenty minutes failing.
+      if (done === 0 && failed >= 10 && !stopped) {
+        stopped = true
+        todo.length = 0
+        console.error("[label] stopping: the first 10 photos all failed. Fix the reason above, then rerun (nothing is lost).")
+        process.exitCode = 1
+      }
     }
   })
   save()

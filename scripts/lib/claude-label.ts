@@ -4,6 +4,7 @@
 // use the same rules for what each category holds.
 import { z } from "zod"
 import sharp from "sharp"
+import Anthropic from "@anthropic-ai/sdk"
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod"
 import { anthropic, HAIKU_MODEL, NO_THINKING } from "../../src/lib/anthropic"
 import { CATEGORIES } from "../../src/lib/item-describe"
@@ -59,9 +60,31 @@ export async function labelPhoto(image: Buffer, title?: string): Promise<PhotoLa
   return { category: o.category, name: o.name.trim(), clear: o.clear, usage: { input: message.usage.input_tokens, output: message.usage.output_tokens } }
 }
 
-/** Runs `work` over `jobs`, `n` at a time. */
+/**
+ * Why a call failed, for the log: the error's class, the HTTP status when
+ * the API answered, and for a request that never got an answer the local
+ * reason (DNS, proxy, TLS, timeout). Never an API error's message, which can
+ * quote the upstream body.
+ */
+export function why(e: unknown): string {
+  if (e instanceof Anthropic.APIError && e.status !== undefined) return `${e.constructor.name} ${e.status}`
+  if (e instanceof Error) {
+    // The innermost cause carries the real reason ("ECONNREFUSED", "certificate ...").
+    const parts: string[] = []
+    let c: unknown = (e as { cause?: unknown }).cause ?? e
+    for (let i = 0; c instanceof Error && i < 5; i++) {
+      const code = (c as { code?: string }).code
+      parts.push(`${c.message}${code ? ` (${code})` : ""}`)
+      c = (c as { cause?: unknown }).cause
+    }
+    return `${e.constructor.name}: ${parts.join(" <- ")}`
+  }
+  return "unknown error"
+}
+
+/** Runs `work` over `jobs`, `n` at a time. Takes jobs from the array itself, so emptying it stops the run. */
 export async function pool<T>(jobs: T[], n: number, work: (job: T) => Promise<void>): Promise<void> {
-  const queue = [...jobs]
+  const queue = jobs
   const next = async (): Promise<void> => {
     const job = queue.shift()
     if (job === undefined) return
