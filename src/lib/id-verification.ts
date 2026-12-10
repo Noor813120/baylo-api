@@ -199,7 +199,7 @@ export const toWireRejectionReason = (r: string): RejectionReasonWire =>
 
 export const REJECTION_LABEL: Record<RejectionReasonWire, string> = {
   blurry_photo: "Photo too blurry to read",
-  name_mismatch: "Name does not match the account",
+  name_mismatch: "Name or date of birth does not match the account",
   expired_id: "ID has expired",
   wrong_document_type: "Not one of the accepted ID types",
   not_government_id: "Not a government-issued ID",
@@ -211,8 +211,10 @@ export const REJECTION_LABEL: Record<RejectionReasonWire, string> = {
 export const REJECTION_FIX: Record<RejectionReasonWire, string> = {
   blurry_photo:
     "We could not read everything on the photo. Lay the ID flat on a dark surface, fill the frame with it, and tilt the phone a little so the light does not shine off the plastic or the passport page. Check that the number you typed matches the card.",
+  // Also the reason for a date of birth that differs from the account's (10 Dec
+  // 2026): the reason set is a frozen database enum, so the two share one.
   name_mismatch:
-    "The name on the ID does not match the name on this account. Update your profile name to match your ID exactly, then submit again.",
+    "The name or date of birth on the ID does not match this account. Update your profile name to match your ID exactly, then submit again. A date of birth cannot be changed in the app: if the one on this account is wrong, contact support.",
   expired_id:
     "That ID has expired. Send a current one — any of the accepted types will do.",
   wrong_document_type:

@@ -56,12 +56,30 @@ export async function POST(req: NextRequest) {
   // Non-null: the schema already refused anything parseDateOfBirth rejects.
   const dob = parseDateOfBirth(dateOfBirth)!
 
+  // Also refused once an ID is submitted or approved (10 Dec 2026): the date
+  // of birth is part of what the ID is checked against, so an account that
+  // somehow reached a submission with none on file cannot add one afterwards
+  // to fit the card. Same conditional write, so it holds under a race.
   const written = await prisma.user.updateMany({
-    where: { id: session.user.id, dateOfBirth: null },
+    where: {
+      id: session.user.id,
+      dateOfBirth: null,
+      idVerifications: { none: { status: { in: ["PENDING", "APPROVED"] } } },
+    },
     data: { dateOfBirth: toStoredDate(dob) },
   })
 
   if (written.count === 0) {
+    const current = await prisma.user.findUnique({ where: { id: session.user.id }, select: { dateOfBirth: true } })
+    if (current && current.dateOfBirth === null) {
+      return NextResponse.json(
+        {
+          error: "Your date of birth is locked once you have sent an ID for verification. Contact support to add it.",
+          code: "DATE_OF_BIRTH_LOCKED_BY_ID",
+        },
+        { status: 409 },
+      )
+    }
     // Either the row already had a date of birth, or it went away between
     // resolveSession() and here. Both are 409: the caller's request was fine
     // and the state it assumed is not the state that exists.
