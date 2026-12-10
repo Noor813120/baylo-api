@@ -88,7 +88,7 @@ async function main() {
     const buf = readFileSync(f)
     const model = await classifyPhoto(buf)
     if (!model) { console.log("  the photo model could not read this file"); continue }
-    if (model.medicine?.blocked) { console.log("  blocked: looks like medicine (the app refuses these)"); continue }
+    if (model.medicine?.blocked) { console.log(`  blocked: looks like medicine, score ${Math.round(model.medicine.score * 100)}% (the app refuses these)`); continue }
     const words = await describeListingPhoto(buf, model)
     const chosen = chooseCategory(model, words)
     console.log(`  model:    ${model.category} ${Math.round(model.confidence * 100)}%  (top 3: ${model.top3.map((t) => `${t.category} ${Math.round(t.confidence * 100)}%`).join(", ")})`)

@@ -95,7 +95,7 @@ const SYSTEM = [
   "You write listings for Baylo, a swap marketplace in the Philippines.",
   "You get one photo of an item someone wants to list, and the category Baylo's own photo model chose.",
   "Reply with:",
-  `- title: what the item is, ${TITLE_MAX} characters at most. Plain words a buyer would search for: the item, then brand, model, size or colour only when the photo shows them clearly. No price, no emoji, no hype words ("rare", "legit", "must have"), no all-caps.`,
+  `- title: what the item is, in 8 words at most and never over ${TITLE_MAX} characters. Plain words a buyer would search for: the item, then brand, model, size or colour only when the photo shows them clearly. No price, no emoji, no hype words ("rare", "legit", "must have"), no all-caps.`,
   `- description: one to three short sentences, ${DESCRIPTION_MAX} characters at most, saying only what the photo shows: what it is, colour, material, visible features, anything included in the photo. Do not guess condition, age, size, authenticity or anything the photo cannot show. Write it as the owner would, in plain English.`,
   "- category: the one category that fits the item best, from this guide:",
   ...CATEGORY_GUIDE.map((g) => `    ${g}`),
@@ -118,6 +118,20 @@ export interface Description {
 async function forClaude(image: Buffer): Promise<string> {
   const jpeg = await sharp(image).rotate().resize(768, 768, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer()
   return jpeg.toString("base64")
+}
+
+/**
+ * A title cut to fit ends at a clause (10 Dec 2026): "School uniform set:
+ * dark green blazer, white blouse" and not "..., white blouse, plaid". Only
+ * when the clause keeps most of the room; otherwise as tidy() cuts it.
+ */
+export function tidyTitle(s: string, max: number = TITLE_MAX): string {
+  const t = s.replace(/\s+/g, " ").trim()
+  if (t.length <= max) return t
+  const room = t.slice(0, max + 1)
+  const at = Math.max(room.lastIndexOf(", "), room.lastIndexOf(": "), room.lastIndexOf(" - "), room.lastIndexOf("; "))
+  if (at >= max * 0.5) return t.slice(0, at).trim()
+  return tidy(t, max)
 }
 
 const tidy = (s: string, max: number) => {
@@ -159,7 +173,7 @@ export async function describeListingPhoto(image: Buffer, model: Pick<Classifica
     console.info(`[identify/describe] stop=${message.stop_reason} in=${message.usage.input_tokens} out=${message.usage.output_tokens} model=${model.category} claude=${message.parsed_output?.category ?? "-"}`)
     if (message.stop_reason !== "end_turn" || !message.parsed_output) return null
     const out = message.parsed_output
-    const title = tidy(out.title, TITLE_MAX)
+    const title = tidyTitle(out.title)
     const description = tidy(out.description, DESCRIPTION_MAX)
     if (!title) return null
     return { title, description, claudeCategory: out.category, clear: out.clear }
