@@ -73,13 +73,16 @@ async function main() {
   })
   const cache: Record<string, number[]> = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, "utf8")) : {}
 
-  // Corrections a person typed after scripts/review-category-labels.ts.
+  // Corrections a person typed after scripts/review-category-labels.ts:
+  // a category, or SKIP to leave the listing out.
   const fixes = new Map<string, string>()
   if (existsSync(LABEL_REVIEW)) {
     for (const r of parseCsv(readFileSync(LABEL_REVIEW, "utf8"))) {
       const c = (r.correct ?? "").trim().toUpperCase()
       if (!r.item || !c) continue
-      if (!cats.includes(c)) { console.log(`[retrain] label-review.csv: "${r.correct}" for ${r.item} is not a category, ignored`); continue }
+      // SKIP: the photo shows no item to sell (a test listing, a selfie);
+      // such a listing is left out of training and of the score.
+      if (c !== "SKIP" && !cats.includes(c)) { console.log(`[retrain] label-review.csv: "${r.correct}" for ${r.item} is not a category, ignored`); continue }
       fixes.set(r.item, c)
     }
   }
@@ -117,7 +120,8 @@ async function main() {
     }
   }
   const fixed = fixedItems.size
-  if (fixes.size > 0) console.log(`[retrain] ${fixed} listing categories corrected from ml-data/label-review.csv`)
+  const skipped = items.filter((it) => fixes.get(it.id) === "SKIP").length
+  if (fixes.size > 0) console.log(`[retrain] ${fixed} listing categories corrected${skipped ? `, ${skipped} left out (SKIP)` : ""} from ml-data/label-review.csv`)
   // ── Outside photos (--external): training only, never tested on ──
   const extRows: Row[] = []
   if (EXTERNAL) {
@@ -356,6 +360,7 @@ async function main() {
     `| How a listing is read | ${bestRead.o.name} (best of: ${scoreReads.map((x) => `${x.o.name} ${((x.t1 / L) * 100).toFixed(1)}%`).join("; ")}) |`,
     `| Per photo, right on the first guess | ${(acc1 * 100).toFixed(1)}% |`,
     `| Per photo, right category in the top 3 | ${(acc3 * 100).toFixed(1)}% |`,
+    ...(skipped > 0 ? [`| Listings left out (photo shows no item) | ${skipped} (marked SKIP in ml-data/label-review.csv) |`] : []),
     `| Labels corrected by a person | ${fixed > 0 ? `${fixed} listings (ml-data/label-review.csv: Claude flagged a disagreement, a person typed the right category)` : "none"} |`,
     `| Previous model, first guess | ${(prev * 100).toFixed(1)}% |`,
     `| Mix used | ${best.zs.name}, classifier weight ${w} |`,
