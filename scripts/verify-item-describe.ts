@@ -52,6 +52,9 @@ server.listen(0, async () => {
   // category choice
   delete process.env.AI_IDENTIFY_CATEGORY_FALLBACK
   ok(chooseCategory(model, d).category === "SPORTS", "fallback off: model's category kept even when unsure")
+  for (const v of ["1", "true", "YES", " on "]) { process.env.AI_IDENTIFY_CATEGORY_FALLBACK = v; ok(chooseCategory(model, d).by === "claude", `AI_IDENTIFY_CATEGORY_FALLBACK="${v}" counts as on`) }
+  process.env.AI_IDENTIFY_CATEGORY_FALLBACK = "0"
+  ok(chooseCategory(model, d).by === "baylo-model", 'AI_IDENTIFY_CATEGORY_FALLBACK="0" is off')
   process.env.AI_IDENTIFY_CATEGORY_FALLBACK = "on"
   ok(chooseCategory(model, d).category === "OTHER" && chooseCategory(model, d).by === "claude", "fallback on + unsure: Claude's category")
   process.env.AI_IDENTIFY_FALLBACK_BELOW = "0.65"
