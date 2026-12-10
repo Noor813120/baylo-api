@@ -50,6 +50,10 @@ server.listen(0, async () => {
   ok(chooseCategory({ ...model, confidence: 0.8 }, d).category === "SPORTS", "fallback on + sure: model's category")
   ok(chooseCategory(model, { ...d!, clear: false }).category === "SPORTS", "fallback on + unclear photo: model's category")
   ok(chooseCategory(model, null).category === "SPORTS", "no description: model's category")
+  process.env.AI_IDENTIFY_FALLBACK_BELOW = "1"
+  ok(chooseCategory({ ...model, confidence: 0.99 }, d).category === "OTHER", "line 1: Claude's category whenever Claude is sure")
+  ok(chooseCategory({ ...model, confidence: 0.99 }, { ...d!, clear: false }).category === "SPORTS", "line 1 + unclear photo: model's category")
+  delete process.env.AI_IDENTIFY_FALLBACK_BELOW
   delete process.env.AI_IDENTIFY_CATEGORY_FALLBACK
   // failures
   status = 529
