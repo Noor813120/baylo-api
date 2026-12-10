@@ -8,6 +8,10 @@
 // no network. Prints the confusion table and the two numbers that matter:
 //   - false approvals: a case that should be refused but was APPROVED
 //   - automation rate: genuine IDs approved without anyone looking
+// READ_NUMBER=1 leaves the typed number out, as the app now does, so the
+// number is read off the photo (10 Dec 2026); `typedNumber` in cases.json is
+// then the right answer it is scored against. A WRONG read is the number that
+// matters: it would become a wrong claimKey. Outcomes only, never the number.
 // Use it on synthetic IDs, or on your own team's real IDs on your own PC: it
 // prints outcomes only, never the text read from a card.
 
@@ -24,6 +28,8 @@ async function main() {
   if (!dir) throw new Error("Usage: eval-id-auto-check.ts <folder with cases.json>")
   const cases: Case[] = JSON.parse(readFileSync(path.join(dir, "cases.json"), "utf8"))
   const limit = Number(process.env.LIMIT ?? cases.length)
+  const readMode = process.env.READ_NUMBER === "1"
+  const reads = { right: 0, wrong: 0, none: 0 }
   const rows: { kind: string; expect: string; got: string; conf: number; ms: number; detail?: unknown }[] = []
   for (const c of cases.slice(0, limit)) {
     // Through the same metadata-stripping re-encode the route applies first.
@@ -31,12 +37,18 @@ async function main() {
     // The same two-read path the route runs (@/lib/id-auto-verify).
     const t0 = Date.now()
     const run = await runIdAutoCheck(buf, {
-      selectedType: c.selectedType, typedNumber: c.typedNumber, accountName: c.accountName,
+      selectedType: c.selectedType, typedNumber: readMode ? null : c.typedNumber, accountName: c.accountName,
       accountDob: c.accountDob ? new Date(c.accountDob + "T00:00:00Z") : null,
       today: new Date(process.env.TODAY ?? "2026-11-28T00:00:00Z"),
     })
     if (!run.ok) throw new Error(run.error)
     const r = run.result
+    if (readMode) {
+      const norm = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "")
+      const outcome = !run.readNumber ? "none" : norm(run.readNumber) === norm(c.typedNumber) ? "right" : "wrong"
+      reads[outcome]++
+      if (outcome === "wrong") console.log(`WRONG NUMBER READ: ${c.file} (${c.selectedType})`)
+    }
     const ocr = { ms: Date.now() - t0 }
     const got = r.decision === "APPROVED" ? "APPROVED" : (r.reason as string)
     rows.push({ kind: c.kind, expect: c.expect, got, conf: r.confidence, ms: ocr.ms, detail: process.env.VERBOSE && got !== c.expect ? { file: c.file, ...r.checks, ...r.detail } : undefined })
@@ -58,6 +70,9 @@ async function main() {
   console.log(`\nAutomation rate (genuine approved automatically): ${genuine.filter((r) => r.got === "APPROVED").length}/${genuine.length} = ${(100 * genuine.filter((r) => r.got === "APPROVED").length / Math.max(1, genuine.length)).toFixed(1)}%`)
   console.log(`False approvals (should be refused, approved):    ${falseApprove}/${bad.length} = ${(100 * falseApprove / Math.max(1, bad.length)).toFixed(1)}%`)
   console.log(`Exactly right (decision and reason):               ${correct}/${rows.length} = ${(100 * correct / rows.length).toFixed(1)}%`)
+  if (readMode) {
+    console.log(`Number read off the photo: right ${reads.right}, none (asked to type) ${reads.none}, WRONG ${reads.wrong} of ${rows.length}`)
+  }
   const ms = rows.map((r) => r.ms).sort((a, b) => a - b)
   console.log(`OCR time per photo: median ${ms[Math.floor(ms.length / 2)]} ms, slowest ${ms[ms.length - 1]} ms\n`)
   process.exit(0)
