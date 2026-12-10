@@ -204,15 +204,15 @@ export function chooseCategory(model: Pick<Classification, "category" | "confide
   return { category: model.category, by: "baylo-model" }
 }
 
-// ── The medicine block's second opinion (10 Dec 2026) ───────────────────────
+// ── Medicine: the photo model and Claude (10 Dec 2026) ─────────────────────
 //
-// The photo model blocked a pen and a lettering stencil as medicine, and a
-// block counts toward the three flags that report an account. When the model
-// would block, Claude's answer (the same call that writes the title) decides:
-//   Claude clearly sees something that is not medicine → not blocked
-//   Claude sees medicine, the photo is unclear, or no answer → blocked, as before
-// Claude never ADDS a block: a photo the model lets through is not re-judged
-// here. AI_IDENTIFY_MEDICINE_SECOND_OPINION=off goes back to the model alone.
+// The photo model blocked a pen and a lettering stencil as medicine (a block
+// counts toward the three flags that report an account), and it let through
+// 6 of the 124 medicine test photos (ibuprofen, naproxen, antacids) that
+// Claude named correctly. So:
+//   Claude sees the photo clearly → Claude's medicine answer decides
+//   unclear photo, or no answer   → the photo model decides, as before
+// AI_IDENTIFY_MEDICINE_SECOND_OPINION=off goes back to the model alone.
 
 export function medicineSecondOpinionEnabled(): boolean {
   return process.env.AI_IDENTIFY_MEDICINE_SECOND_OPINION !== "off"
@@ -221,8 +221,10 @@ export function medicineSecondOpinionEnabled(): boolean {
 export function medicineVerdict(
   model: Pick<Classification, "medicine">,
   d: Description | null,
-): { blocked: boolean; overruledByClaude: boolean } {
-  if (!model.medicine?.blocked) return { blocked: false, overruledByClaude: false }
-  if (medicineSecondOpinionEnabled() && d && d.clear && !d.medicine) return { blocked: false, overruledByClaude: true }
-  return { blocked: true, overruledByClaude: false }
+): { blocked: boolean; by: "model" | "claude"; overruledByClaude: boolean } {
+  const modelBlocks = !!model.medicine?.blocked
+  if (medicineSecondOpinionEnabled() && d && d.clear) {
+    return { blocked: d.medicine, by: "claude", overruledByClaude: d.medicine !== modelBlocks }
+  }
+  return { blocked: modelBlocks, by: "model", overruledByClaude: false }
 }

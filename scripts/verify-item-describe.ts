@@ -58,17 +58,19 @@ server.listen(0, async () => {
   ok(chooseCategory({ ...model, confidence: 0.8 }, d).category === "SPORTS", "line 0.65 + model sure: model's category")
   delete process.env.AI_IDENTIFY_FALLBACK_BELOW
   ok(chooseCategory({ ...model, confidence: 0.99 }, d).category === "OTHER", "default line: Claude's category whenever Claude is sure")
-  // medicine: Claude's second opinion on the photo model's block
+  // medicine: Claude decides when it sees the photo clearly, the model otherwise
   ok(d!.medicine === false, "Claude's medicine answer is read")
   ok(/medicine: true if the item is medicine/.test(lastBody.system), "prompt asks about medicine")
   const blockedByModel = { medicine: { score: 0.7, blocked: true } }
-  ok(medicineVerdict({ medicine: { score: 0.2, blocked: false } }, { ...d!, medicine: true }).blocked === false, "model lets it through: Claude never adds a block")
+  const allowedByModel = { medicine: { score: 0.2, blocked: false } }
   ok(medicineVerdict(blockedByModel, d).blocked === false && medicineVerdict(blockedByModel, d).overruledByClaude, "model blocks, Claude clearly says not medicine (a pen): not blocked")
-  ok(medicineVerdict(blockedByModel, { ...d!, medicine: true }).blocked, "model blocks, Claude says medicine: blocked")
-  ok(medicineVerdict(blockedByModel, { ...d!, clear: false }).blocked, "model blocks, photo unclear to Claude: blocked")
-  ok(medicineVerdict(blockedByModel, null).blocked, "model blocks, no answer from Claude: blocked")
+  ok(medicineVerdict(allowedByModel, { ...d!, medicine: true }).blocked && medicineVerdict(allowedByModel, { ...d!, medicine: true }).by === "claude", "model misses, Claude clearly says medicine (ibuprofen): blocked")
+  ok(medicineVerdict(blockedByModel, { ...d!, medicine: true }).blocked && !medicineVerdict(blockedByModel, { ...d!, medicine: true }).overruledByClaude, "both say medicine: blocked")
+  ok(medicineVerdict(blockedByModel, { ...d!, clear: false }).blocked && medicineVerdict(blockedByModel, { ...d!, clear: false }).by === "model", "unclear photo: the model decides (blocked)")
+  ok(!medicineVerdict(allowedByModel, { ...d!, clear: false, medicine: true }).blocked, "unclear photo: the model decides (allowed)")
+  ok(medicineVerdict(blockedByModel, null).blocked, "no answer from Claude: the model decides (blocked)")
   process.env.AI_IDENTIFY_MEDICINE_SECOND_OPINION = "off"
-  ok(medicineVerdict(blockedByModel, d).blocked, "second opinion off: the model alone, blocked")
+  ok(medicineVerdict(blockedByModel, d).blocked && !medicineVerdict(allowedByModel, { ...d!, medicine: true }).blocked, "switched off: the model alone")
   delete process.env.AI_IDENTIFY_MEDICINE_SECOND_OPINION
   ok(medicineVerdict({ medicine: null }, d).blocked === false, "no medicine model: not blocked")
   ok(chooseCategory(model, { ...d!, clear: false }).category === "SPORTS", "fallback on + unclear photo: model's category")

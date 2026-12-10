@@ -100,9 +100,10 @@ async function main() {
     if (med.blocked) tally.blocked++
     if (med.overruledByClaude) tally.overruled++
     if (words?.medicine) tally.claudeMedicine++
-    if (med.blocked) { console.log(`  BLOCKED as medicine: model ${medPct}%, Claude says ${claudeMed} (the app refuses these)`); continue }
-    if (med.overruledByClaude) console.log(`  medicine: model ${medPct}% would block, Claude says not medicine -> NOT blocked`)
-    else console.log(`  medicine: model ${medPct}% (under the line), Claude says ${claudeMed}`)
+    const modelSays = model.medicine?.blocked ? "would block" : "would allow"
+    const decided = `decided by ${med.by === "claude" ? "Claude" : "the photo model"}${med.overruledByClaude ? ", overruling the model" : ""}`
+    if (med.blocked) { console.log(`  BLOCKED as medicine: model ${medPct}% (${modelSays}), Claude says ${claudeMed}; ${decided}`); continue }
+    console.log(`  medicine: not blocked. Model ${medPct}% (${modelSays}), Claude says ${claudeMed}; ${decided}`)
     const chosen = chooseCategory(model, words)
     console.log(`  model:    ${model.category} ${Math.round(model.confidence * 100)}%  (top 3: ${model.top3.map((t) => `${t.category} ${Math.round(t.confidence * 100)}%`).join(", ")})`)
     if (words) {
@@ -116,7 +117,7 @@ async function main() {
     console.log(`  => the app shows: ${chosen.category}  (decided by ${chosen.by === "claude" ? "Claude" : "the model"}; Claude steps in under ${Math.round(Math.min(fallbackLine(), 1) * 100)}%)`)
   }
   if (tally.photos > 1) {
-    console.log(`\n${tally.photos} photos: the photo model would block ${tally.modelBlocked} as medicine; Claude overruled ${tally.overruled}; finally BLOCKED ${tally.blocked}. Claude saw medicine in ${tally.claudeMedicine}.`)
+    console.log(`\n${tally.photos} photos. Blocked as medicine: photo model alone ${tally.modelBlocked}; with Claude deciding (as the app does) ${tally.blocked}. Claude changed ${tally.overruled} decisions.`)
   }
 }
 

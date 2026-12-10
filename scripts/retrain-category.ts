@@ -294,7 +294,7 @@ async function main() {
     if (!describeEnabled()) {
       console.log("[retrain] --claude-fallback needs ANTHROPIC_API_KEY (and AI_IDENTIFY_DESCRIBE not off); skipped")
     } else {
-      const answers: Record<string, { category: string; clear: boolean }> = existsSync(CLAUDE_ANSWERS) ? JSON.parse(readFileSync(CLAUDE_ANSWERS, "utf8")) : {}
+      const answers: Record<string, { category: string; clear: boolean; medicine?: boolean }> = existsSync(CLAUDE_ANSWERS) ? JSON.parse(readFileSync(CLAUDE_ANSWERS, "utf8")) : {}
       const read = listingTests.map(({ m, photos }) => {
         const p = readListing(m, photos, bestRead.o)
         const order = p.map((x, k) => [x, k]).sort((a, b) => b[0] - a[0])
@@ -316,7 +316,7 @@ async function main() {
             if (!res.ok) { why = `photo download ${res.status}`; if (res.status === 404 || res.status === 410) break; continue }
             // The same call identify makes, with the same hint.
             const d = await describeListingPhoto(Buffer.from(await res.arrayBuffer()), { category: cats[r.top], top3: r.top3, brand: null })
-            if (d) answers[url] = { category: d.claudeCategory, clear: d.clear }
+            if (d) answers[url] = { category: d.claudeCategory, clear: d.clear, medicine: d.medicine }
             else why = "no answer from Claude (see the line above)"
           } catch (err) {
             why = `photo download failed: ${err instanceof Error ? err.message : "error"}`
@@ -343,6 +343,14 @@ async function main() {
         return `| ${name[0].toUpperCase() + name.slice(1)}${line === FALLBACK_BELOW ? " (identify's default)" : ""} | **${((right / L) * 100).toFixed(1)}%** | ${sent} of ${L} (${((sent / L) * 100).toFixed(0)}%) |`
       })
       if (bestLine > 0) console.log(`[retrain] best: AI_IDENTIFY_FALLBACK_BELOW=${bestLine} -> ${((bestRight / L) * 100).toFixed(1)}% top-1 per listing`)
+      // Medicine (10 Dec 2026): identify lets Claude decide when it sees the
+      // photo clearly, so a real listing Claude calls medicine would now be
+      // BLOCKED. These are the false blocks to look at (none is the goal).
+      const medTitles = new Map(items.map((it) => [it.id, it.title]))
+      const claudeMed = read.filter((r) => { const a = answers[r.photos[0].url ?? ""]; return a?.clear && a.medicine })
+      console.log(`[retrain] medicine: Claude would block ${claudeMed.length} of ${read.length} real listings${claudeMed.length ? ":" : " (none)"}`)
+      for (const r of claudeMed) console.log(`  ${r.photos[0].item}  "${medTitles.get(r.photos[0].item) ?? ""}"  label ${cats[r.photos[0].cat]}  ${r.photos[0].url ?? ""}`)
+
       // The listings still wrong at the best line, to see why (10 Dec 2026):
       // a wrong label, a photo nobody can read, or a confusion between two
       // categories. Only the cached answers are used: no new Claude calls.

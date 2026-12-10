@@ -88,10 +88,10 @@ export async function POST(req: NextRequest) {
     // view on medicine: asked once, before the medicine decision.
     const words = await describeListingPhoto(first, result)
     // Medicines are not allowed (1 Dec 2026): the photo step stops here, and
-    // the attempt counts toward the three that file a report. When the photo
-    // model would block, Claude is the second opinion (@/lib/item-describe):
-    // a photo Claude clearly sees as not medicine (a pen) is let through, with
-    // no flag; no answer from Claude keeps the block.
+    // the attempt counts toward the three that file a report. Claude decides
+    // when it sees the photo clearly, the photo model otherwise
+    // (@/lib/item-describe medicineVerdict): a pen is let through, with no
+    // flag, and medicine the photo model missed is stopped.
     const med = medicineVerdict(result, words)
     if (med.blocked) {
       const { flags, reported } = await recordMedicineFlag(session.user.id, `photo (${Math.round((result.medicine?.score ?? 0) * 100)}% medicine)`)
@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
         { status: 422 },
       )
     }
-    if (med.overruledByClaude) console.info(`[identify/medicine] model ${Math.round((result.medicine?.score ?? 0) * 100)}% medicine, Claude: not medicine (${words?.claudeCategory}); not blocked`)
+    if (med.overruledByClaude) console.info(`[identify/medicine] model ${Math.round((result.medicine?.score ?? 0) * 100)}% medicine (${result.medicine?.blocked ? "would block" : "would allow"}), Claude: ${med.blocked ? "medicine" : "not medicine"}; Claude decided`)
     const chosen = chooseCategory(result, words)
     const category = chosen.category
     // The confidence and top three stay the model's; with the fallback the
