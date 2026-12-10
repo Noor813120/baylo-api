@@ -35,8 +35,8 @@ export const TITLE_MAX = 60
 /** The app's description box takes 1000; a suggestion should be short. */
 export const DESCRIPTION_MAX = 300
 /** Under this first-guess confidence, and with the fallback switched on, Claude's category is used.
- * 0.75: best line in the 10 Dec 2026 retrain (87.5% per listing, models/category-report.md). */
-export const FALLBACK_BELOW = 0.75
+ * 0.65: best line in the 10 Dec 2026 retrain with the category guide (88.8% per listing, models/category-report.md). */
+export const FALLBACK_BELOW = 0.65
 const TIMEOUT_MS = 8_000
 
 export function describeEnabled(): boolean {
