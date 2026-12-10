@@ -18,6 +18,7 @@ import {
   loadIdVerificationState,
   normaliseIdNumber,
   nearIdNumberHashes,
+  findSameIdentityAccounts,
   REJECTION_FIX,
   toWireRejectionReason,
   type RejectionReasonWire,
@@ -248,6 +249,9 @@ export async function POST(req: NextRequest) {
   //                                             (the user retakes or fixes it)
   //   not approved on the LAST try, the check
   //   failed to run, or ID_AUTO_CHECK=0       → PENDING, for an admin
+  //   approved, but another verified account
+  //   has the same name and birth date        → PENDING, for an admin
+  //                                             (10 Dec 2026, see below)
   // The last-try rule is the agreed last resort: a misread must never lock a
   // real person out, so their final attempt is seen by a person.
   //
@@ -316,7 +320,16 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const status: "APPROVED" | "REJECTED" | "PENDING" = devApprove || auto?.decision === "APPROVED"
+  // One person, two IDs (10 Dec 2026): another verified (or pending) account
+  // with this name and birth date stops the AUTOMATIC approval; an admin
+  // decides. Never a refusal: a namesake born the same day is a real person.
+  const sameIdentity = !devApprove && auto?.decision === "APPROVED" && account
+    ? await findSameIdentityAccounts(userId, account.name, account.dateOfBirth)
+    : []
+
+  const status: "APPROVED" | "REJECTED" | "PENDING" = sameIdentity.length > 0
+    ? "PENDING"
+    : devApprove || auto?.decision === "APPROVED"
     ? "APPROVED"
     : auto && !lastAttempt
       ? "REJECTED"
@@ -362,7 +375,11 @@ export async function POST(req: NextRequest) {
         autoDecision: auto ? auto.decision : autoError ? "ERROR" : null,
         autoConfidence: auto?.confidence ?? null,
         autoChecks: auto
-          ? { reason: auto.reason, checks: auto.checks, detail: auto.detail }
+          ? {
+              reason: auto.reason, checks: auto.checks, detail: auto.detail,
+              // Why an approved check still reached an admin, and with whom.
+              ...(sameIdentity.length > 0 ? { review: { rule: "SAME_NAME_AND_BIRTH_DATE", otherAccounts: sameIdentity } } : {}),
+            }
           : autoError
             ? { error: autoError.slice(0, 200) }
             : undefined,
@@ -452,7 +469,8 @@ export async function POST(req: NextRequest) {
     {
       autoApproved: status === "APPROVED",
       // Who decided: "system" (the automatic check), or "admin" (still
-      // pending: last attempt, or the check could not run).
+      // pending: last attempt, the check could not run, or another verified
+      // account has the same name and birth date).
       decidedBy: decided ? "system" : "admin",
     },
   )

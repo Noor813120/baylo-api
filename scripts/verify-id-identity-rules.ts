@@ -21,6 +21,10 @@
 //   9  a PENDING submission locks the name and a missing date of birth
 //  10  a rename sent while the photo is being read never leaves an approved
 //      ID on an account whose name no longer matches it
+//  11  one person, two IDs: a second account with the same name and birth
+//      date as a verified one, sending a DIFFERENT card, is not approved
+//      automatically; it waits for an admin, and the row names the other
+//  12  a namesake with a different birth date is still approved automatically
 //
 // Run (from baylo/, with a dev server on BASE, against a scratch schema):
 //   npx tsx --env-file=.env scripts/verify-id-identity-rules.ts
@@ -29,6 +33,7 @@
 import prisma from "../src/lib/prisma"
 import { signAccessToken } from "../src/lib/auth-tokens"
 import { hashIdNumber } from "../src/lib/id-verification"
+import { destroyIdImage } from "../src/lib/id-verification-image"
 import { requireScratchSchema } from "./lib/live-guard"
 import { CARDS, JUAN, MARIA, renderCard, type IdType, type Person } from "./make-test-id-cards"
 
@@ -82,6 +87,9 @@ const nameOf = async (id: string) => (await prisma.user.findUnique({ where: { id
 async function cleanup() {
   const users = await prisma.user.findMany({ where: { email: { startsWith: P } }, select: { id: true } })
   const ids = users.map((u) => u.id)
+  // A PENDING submission's photo was uploaded for the admin (case 11).
+  const stored = await prisma.idVerification.findMany({ where: { userId: { in: ids }, imagePublicId: { not: null } }, select: { imagePublicId: true } })
+  for (const r of stored) await destroyIdImage(r.imagePublicId!).catch(() => undefined)
   await prisma.notification.deleteMany({ where: { userId: { in: ids } } })
   await prisma.adminAction.deleteMany({ where: { actorId: { in: ids } } })
   await prisma.idVerification.deleteMany({ where: { userId: { in: ids } } })
@@ -204,6 +212,26 @@ async function main() {
   const undone = s10.status === 409 && s10.body?.meta?.rule === "ID_IDENTITY_CHANGED" && after10.length === 0
   const lockedOut = back.status === 409 && approved && finalName === "Carlo Mendoza"
   check("the outcome is one of the three safe orders", renamedFirst || undone || lockedOut, { renamedFirst, undone, lockedOut })
+
+  // ── 11 ──
+  console.log("\n11  one person, two IDs: same name and birth date, a different card")
+  // `copy` (case 4) is "Juan Dela Cruz", born the day Juan is, and Juan is
+  // verified. A licence (its own number, nobody else's) passes every check.
+  const s11 = await submit(copy.token, "DRIVERS_LICENCE", await renderCard("DRIVERS_LICENCE", JUAN, { number: "D11-23-905517" }))
+  const [r11] = await rows(copy.id)
+  check("200, waiting for an admin (decidedBy admin)", s11.status === 200 && s11.body?.meta?.decidedBy === "admin" && s11.body?.meta?.autoApproved === false, { status: s11.status, meta: s11.body?.meta, error: s11.body?.error })
+  check("row PENDING although the check approved", r11?.status === "PENDING" && r11?.autoDecision === "APPROVED", { status: r11?.status, auto: r11?.autoDecision })
+  check("row says why and names the other account", (r11?.autoChecks as Wire)?.review?.rule === "SAME_NAME_AND_BIRTH_DATE" && ((r11?.autoChecks as Wire)?.review?.otherAccounts ?? []).includes(juan.id), (r11?.autoChecks as Wire)?.review)
+  check("photo stored for the admin", !!r11?.imagePublicId)
+  check("the licence number is claimed while pending", r11?.claimKey === hashIdNumber("D11-23-905517"))
+
+  // ── 12 ──
+  console.log("\n12  a namesake born another day is approved as before")
+  const twin = await makeUser("namesake", "Juan Dela Cruz", "1991-07-07")
+  const s12 = await submit(twin.token, "DRIVERS_LICENCE", await renderCard("DRIVERS_LICENCE", { ...JUAN, dob: "1991-07-07" }, { number: "D12-31-660284" }))
+  const [r12] = await rows(twin.id)
+  check("approved by the system", s12.status === 200 && r12?.status === "APPROVED" && s12.body?.meta?.decidedBy === "system", { status: s12.status, row: r12?.status, meta: s12.body?.meta })
+  check("no review note", !(r12?.autoChecks as Wire)?.review)
 
   await cleanup()
   console.log(`\nverify-id-identity-rules: ${pass} passed, ${fail} failed`)
