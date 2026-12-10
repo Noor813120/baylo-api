@@ -29,7 +29,11 @@ server.listen(0, async () => {
   const port = (server.address() as any).port
   process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${port}`
   process.env.ANTHROPIC_API_KEY = "test-dummy"
-  const { describeListingPhoto, chooseCategory, TITLE_MAX, CATEGORIES, CATEGORY_GUIDE, PROMPT_VERSION } = await import("@/lib/item-describe")
+  const { describeListingPhoto, chooseCategory, TITLE_MAX, CATEGORIES, CATEGORY_GUIDE, PROMPT_VERSION, tidyTitle } = await import("@/lib/item-describe")
+  ok(tidyTitle("School uniform set: dark green blazer, white blouse, plaid skirt") === "School uniform set: dark green blazer, white blouse", "long title cut at a clause")
+  ok(tidyTitle("Ceiling-mounted motion sensor unit with two round sensor heads") === "Ceiling-mounted motion sensor unit with two round sensor", "no clause: cut at a word as before")
+  ok(tidyTitle("Blue ballpoint pen with brass tip") === "Blue ballpoint pen with brass tip", "short title untouched")
+  ok(tidyTitle("Pen, " + "x".repeat(70)).length <= TITLE_MAX, "a clause too early is not used, still fits")
   const guided = CATEGORY_GUIDE.map((g) => g.split(":")[0])
   ok(guided.length === CATEGORIES.length && CATEGORIES.every((c) => guided.filter((x) => x === c).length === 1), "category guide: one line for each of the 19 categories")
   ok(/^[0-9a-f]{8}$/.test(PROMPT_VERSION), "prompt version is an 8-character hash")
@@ -50,7 +54,10 @@ server.listen(0, async () => {
   ok(chooseCategory(model, d).category === "SPORTS", "fallback off: model's category kept even when unsure")
   process.env.AI_IDENTIFY_CATEGORY_FALLBACK = "on"
   ok(chooseCategory(model, d).category === "OTHER" && chooseCategory(model, d).by === "claude", "fallback on + unsure: Claude's category")
-  ok(chooseCategory({ ...model, confidence: 0.8 }, d).category === "SPORTS", "fallback on + sure: model's category")
+  process.env.AI_IDENTIFY_FALLBACK_BELOW = "0.65"
+  ok(chooseCategory({ ...model, confidence: 0.8 }, d).category === "SPORTS", "line 0.65 + model sure: model's category")
+  delete process.env.AI_IDENTIFY_FALLBACK_BELOW
+  ok(chooseCategory({ ...model, confidence: 0.99 }, d).category === "OTHER", "default line: Claude's category whenever Claude is sure")
   ok(chooseCategory(model, { ...d!, clear: false }).category === "SPORTS", "fallback on + unclear photo: model's category")
   ok(chooseCategory(model, null).category === "SPORTS", "no description: model's category")
   process.env.AI_IDENTIFY_FALLBACK_BELOW = "1"

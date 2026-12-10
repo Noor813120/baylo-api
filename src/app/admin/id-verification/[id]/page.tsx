@@ -88,11 +88,29 @@ const RESULT_COLOR: Record<string, string> = { pass: "var(--adm-good)", fail: "v
  * or could not run, so this says where it got stuck. Outcomes only: the text
  * read from the card is never stored.
  */
-function AutoCheckCard({ decision, confidence, checks }: { decision: string | null; confidence: number | null; checks: unknown }) {
+function AutoCheckCard({ decision, confidence, checks, sameIdentity }: { decision: string | null; confidence: number | null; checks: unknown; sameIdentity: { id: string; name: string; email: string }[] }) {
   const c = (checks ?? {}) as { error?: string; reason?: string | null; checks?: Record<string, string> }
   return (
     <div style={card}>
       <p style={{ fontSize: 15, fontWeight: 800, marginBottom: 8 }}>Automatic check</p>
+      {sameIdentity.length > 0 && (
+        // One person, two IDs (10 Dec 2026): the check approved this card, but
+        // another verified account has the same name and birth date.
+        <div style={{ fontSize: 13, padding: "8px 10px", marginBottom: 8, borderRadius: 8, border: "1px solid var(--adm-warn)" }}>
+          <p style={{ fontWeight: 700, color: "var(--adm-warn)", marginBottom: 4 }}>
+            Sent to you: {sameIdentity.length === 1 ? "another account has" : `${sameIdentity.length} other accounts have`} the same name and birth date
+          </p>
+          <p style={{ color: "var(--adm-text-muted)", marginBottom: 6 }}>
+            The card passed every check. Approve if this is a different person (a namesake born the same day); refuse if one person is verifying a second account with a second ID.
+          </p>
+          {sameIdentity.map((u) => (
+            <div key={u.id}>
+              <Link href={`/admin/users?q=${encodeURIComponent(u.email)}`} style={{ fontWeight: 600 }}>{u.name}</Link>{" "}
+              <span style={{ color: "var(--adm-text-muted)" }}>{u.email}</span>
+            </div>
+          ))}
+        </div>
+      )}
       <Field label="System decision" value={`${decision ?? "—"}${confidence !== null ? ` (confidence ${Math.round(confidence * 100)}%)` : ""}`} />
       {c.reason && <Field label="System reason" value={REJECTION_LABEL[toWireRejectionReason(c.reason)]} />}
       {c.error && <Field label="Could not run" value={c.error} />}
@@ -141,6 +159,13 @@ export default async function IdVerificationDetailPage({ params }: Props) {
     },
   })
   if (!row) notFound()
+
+  // The other accounts the one-person-two-IDs rule matched, read fresh.
+  const review = (row.autoChecks as { review?: { otherAccounts?: unknown } } | null)?.review
+  const otherIds = Array.isArray(review?.otherAccounts) ? review.otherAccounts.filter((x): x is string => typeof x === "string").slice(0, 5) : []
+  const sameIdentity = otherIds.length > 0
+    ? await prisma.user.findMany({ where: { id: { in: otherIds } }, select: { id: true, name: true, email: true } })
+    : []
 
   // Their other submissions, so a reviewer can see a pattern — three near-
   // identical rejections in an hour reads very differently from one retry a
@@ -269,7 +294,7 @@ export default async function IdVerificationDetailPage({ params }: Props) {
             )}
           </div>
 
-          {row.autoCheckedAt && <AutoCheckCard decision={row.autoDecision} confidence={row.autoConfidence} checks={row.autoChecks} />}
+          {row.autoCheckedAt && <AutoCheckCard decision={row.autoDecision} confidence={row.autoConfidence} checks={row.autoChecks} sameIdentity={sameIdentity} />}
 
           <div style={card}>
             <p style={{ fontSize: 15, fontWeight: 800, marginBottom: 8 }}>The account</p>

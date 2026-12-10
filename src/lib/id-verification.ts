@@ -597,3 +597,52 @@ export async function enforceIdVerifiedV1(
     idVerification: publicIdVerification(state),
   })
 }
+
+// ── One person, two IDs (10 Dec 2026) ────────────────────────────────────────
+//
+// The ID number makes a CARD verify one account. It cannot see one PERSON
+// verifying two accounts with two different cards (a national ID on one, a
+// driver's licence on the other): different numbers, same name and birth
+// date. A namesake born the same day is a real person too, so a match never
+// refuses anyone: it only stops the automatic approval, and the submission
+// goes to an admin, who sees the other accounts and decides.
+
+/** A name compared as a person reads it: case, accents, dots, commas and spacing ignored. */
+export function identityName(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+}
+
+/**
+ * Other accounts, up to five, with this name and birth date that are verified
+ * or waiting for review: an APPROVED or PENDING IdVerification, or the
+ * grandfather stamp. Empty when the birth date is unknown.
+ */
+export async function findSameIdentityAccounts(
+  userId: string,
+  name: string,
+  dateOfBirth: Date | null,
+  db: Db = prisma,
+): Promise<string[]> {
+  const want = identityName(name)
+  if (!dateOfBirth || !want) return []
+  // Everyone else born that day (a handful), then the name compared here, so
+  // "Juan Dela Cruz" and "JUAN DELA  CRUZ" are the same name.
+  const born = await db.user.findMany({
+    where: {
+      id: { not: userId },
+      dateOfBirth,
+      OR: [
+        { idVerifiedGrandfatheredAt: { not: null } },
+        { idVerifications: { some: { status: { in: ["APPROVED", "PENDING"] } } } },
+      ],
+    },
+    select: { id: true, name: true },
+    take: 200,
+  })
+  return born.filter((u) => identityName(u.name ?? "") === want).slice(0, 5).map((u) => u.id)
+}

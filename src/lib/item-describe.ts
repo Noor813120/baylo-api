@@ -35,8 +35,9 @@ export const TITLE_MAX = 60
 /** The app's description box takes 1000; a suggestion should be short. */
 export const DESCRIPTION_MAX = 300
 /** Under this first-guess confidence, and with the fallback switched on, Claude's category is used.
- * 0.65: best line in the 10 Dec 2026 retrain with the category guide (88.8% per listing, models/category-report.md). */
-export const FALLBACK_BELOW = 0.65
+ * 1 (whenever Claude is sure): best in the 10 Dec 2026 retrain with the category guide
+ * (91.6% per listing, models/category-report.md). */
+export const FALLBACK_BELOW = 1
 const TIMEOUT_MS = 8_000
 
 export function describeEnabled(): boolean {
@@ -53,7 +54,8 @@ export function categoryFallbackEnabled(): boolean {
 export function fallbackLine(): number {
   const v = Number(process.env.AI_IDENTIFY_FALLBACK_BELOW)
   // 1 means whenever Claude is sure (a model confidence is always under 1).
-  return v > 0 && v <= 1 ? (v === 1 ? 1.01 : v) : FALLBACK_BELOW
+  const line = v > 0 && v <= 1 ? v : FALLBACK_BELOW
+  return line === 1 ? 1.01 : line
 }
 
 const outputSchema = z.object({
@@ -78,12 +80,12 @@ export const CATEGORY_GUIDE = [
   "BOOKS: books, textbooks, comics, magazines.",
   "CLOTHING: clothes, shoes, hats.",
   "COLLECTIBLES: things kept to collect: trading cards, photocards, figures, die-cast car collections, coins, stamps, vintage signs and memorabilia.",
-  "ELECTRONICS: gadgets and appliances: phones, laptops, computer parts, speakers, electric fans, refrigerators and freezers, kitchen appliances.",
+  "ELECTRONICS: gadgets and appliances: phones, laptops, computer parts, calculators, speakers, electric fans (mini and handheld fans too), refrigerators and freezers, kitchen appliances.",
   "FOOD: food and drinks.",
   "FURNITURE: tables, chairs, beds, cabinets, shelves and bookshelves (also when books are on them).",
   "GAMING: video game consoles, video games, controllers.",
   "MUSIC: musical instruments, vinyl records, CDs, cassettes.",
-  "OTHER: services such as tutoring or repairs, and anything no other category fits.",
+  "OTHER: school and office supplies (pens, pencils, notebooks, rulers, folders), services such as tutoring or repairs, and anything no other category fits.",
   "PETS: pet supplies: crates, cages, leashes, pet beds, pet food.",
   "PLANTS: plants, seeds, pots, gardening supplies.",
   "SPORTS: sports, fitness and outdoor gear: balls, dumbbells, camping tents, life vests, fishing rods.",
@@ -95,7 +97,7 @@ const SYSTEM = [
   "You write listings for Baylo, a swap marketplace in the Philippines.",
   "You get one photo of an item someone wants to list, and the category Baylo's own photo model chose.",
   "Reply with:",
-  `- title: what the item is, ${TITLE_MAX} characters at most. Plain words a buyer would search for: the item, then brand, model, size or colour only when the photo shows them clearly. No price, no emoji, no hype words ("rare", "legit", "must have"), no all-caps.`,
+  `- title: what the item is, in 8 words at most and never over ${TITLE_MAX} characters. Plain words a buyer would search for: the item, then brand, model, size or colour only when the photo shows them clearly. No price, no emoji, no hype words ("rare", "legit", "must have"), no all-caps.`,
   `- description: one to three short sentences, ${DESCRIPTION_MAX} characters at most, saying only what the photo shows: what it is, colour, material, visible features, anything included in the photo. Do not guess condition, age, size, authenticity or anything the photo cannot show. Write it as the owner would, in plain English.`,
   "- category: the one category that fits the item best, from this guide:",
   ...CATEGORY_GUIDE.map((g) => `    ${g}`),
@@ -118,6 +120,20 @@ export interface Description {
 async function forClaude(image: Buffer): Promise<string> {
   const jpeg = await sharp(image).rotate().resize(768, 768, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer()
   return jpeg.toString("base64")
+}
+
+/**
+ * A title cut to fit ends at a clause (10 Dec 2026): "School uniform set:
+ * dark green blazer, white blouse" and not "..., white blouse, plaid". Only
+ * when the clause keeps most of the room; otherwise as tidy() cuts it.
+ */
+export function tidyTitle(s: string, max: number = TITLE_MAX): string {
+  const t = s.replace(/\s+/g, " ").trim()
+  if (t.length <= max) return t
+  const room = t.slice(0, max + 1)
+  const at = Math.max(room.lastIndexOf(", "), room.lastIndexOf(": "), room.lastIndexOf(" - "), room.lastIndexOf("; "))
+  if (at >= max * 0.5) return t.slice(0, at).trim()
+  return tidy(t, max)
 }
 
 const tidy = (s: string, max: number) => {
@@ -159,7 +175,7 @@ export async function describeListingPhoto(image: Buffer, model: Pick<Classifica
     console.info(`[identify/describe] stop=${message.stop_reason} in=${message.usage.input_tokens} out=${message.usage.output_tokens} model=${model.category} claude=${message.parsed_output?.category ?? "-"}`)
     if (message.stop_reason !== "end_turn" || !message.parsed_output) return null
     const out = message.parsed_output
-    const title = tidy(out.title, TITLE_MAX)
+    const title = tidyTitle(out.title)
     const description = tidy(out.description, DESCRIPTION_MAX)
     if (!title) return null
     return { title, description, claudeCategory: out.category, clear: out.clear }
