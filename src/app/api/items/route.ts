@@ -33,6 +33,9 @@ import {
   type SafeZoneHubRow,
 } from "@/lib/safe-zones"
 
+/** How long a repeat of the same post is answered with the listing it made (10 Dec 2026). */
+const REPLAY_WINDOW_MS = 15 * 60 * 1000
+
 export async function GET(req: NextRequest) {
   try {
     // Authentication is required for the whole route, not only the `mine`
@@ -222,6 +225,59 @@ export async function POST(req: NextRequest) {
         { error: `${MEDICINE_BLOCKED_MESSAGE} ${medicineFlagLine(flags)}`, code: "MEDICINE_NOT_ALLOWED", word: medicine, flags, reported },
         { status: 422 },
       )
+    }
+
+    // ── The same post sent twice (10 Dec 2026) ─────────────────────────────
+    //
+    // On a slow connection the app gave up after 30 s while this request was
+    // still running here; the listing was created, the app said "try again",
+    // and the second Post made a second listing. Every photo upload gets its
+    // own Cloudinary URL, so a listing by the same author in the last
+    // REPLAY_WINDOW_MS with the same first photo is this same post arriving
+    // again: answer with that listing instead of creating another. A listing
+    // the owner removed does not count, so deleting and reposting still works.
+    const firstPhoto = body.images?.[0]
+    if (firstPhoto) {
+      const earlier = await prisma.item.findFirst({
+        where: {
+          userId: authorId,
+          status: { not: "REMOVED" },
+          createdAt: { gte: new Date(Date.now() - REPLAY_WINDOW_MS) },
+          images: { some: { url: firstPhoto } },
+        },
+        orderBy: { createdAt: "desc" },
+        select: {
+          ...ITEM_PUBLIC_SELECT,
+          user: { select: ITEM_PUBLIC_USER_SELECT },
+          safeZones: { select: { hub: { select: SAFE_ZONE_HUB_SELECT } } },
+        },
+      })
+      if (earlier) {
+        console.log(`[items POST] same post sent again; answering with ${earlier.id} instead of creating another`)
+        const { safeZones, ...itemRow } = earlier
+        const pending = earlier.status === "PENDING_REVIEW"
+        const value = earlier.valueLeaves ?? 0
+        const suggested = earlier.suggestedLeaves ?? value
+        return NextResponse.json(
+          {
+            ...shapeItem(itemRow, authorId),
+            safeZones: safeZones.map((z) => v1Hub(z.hub as SafeZoneHubRow)),
+            valueReview: {
+              decision: pending ? "needsReview" : value === suggested ? "suggested" : value < suggested ? "lowered" : "raisedWithinCap",
+              pending,
+              notice: pending ? reviewNotice(value, suggested) : null,
+              clamped: false,
+              clampNotice: null,
+              requestedLeaves: null,
+            },
+            postedAs: acting.acting.organization
+              ? { organizationId: acting.acting.organization.id, name: acting.acting.organization.name }
+              : null,
+            replayed: true,
+          },
+          { status: 200 },
+        )
+      }
     }
 
     // ── Valuation ───────────────────────────────────────────────────────────

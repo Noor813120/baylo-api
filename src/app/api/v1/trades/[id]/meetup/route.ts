@@ -87,6 +87,15 @@ const MAX_DAYS_AHEAD = 90
  * baylo-mobile's src/lib/meetup-when.ts; change both together.
  */
 const MIN_LEAD_MS = 30 * 60 * 1000
+
+/**
+ * How soon your own unanswered suggestion may be changed again (10 Dec 2026).
+ * Changing it is not a counter, so it was unlimited, and each change sends the
+ * partner a notification, a chat line and a push. The trade row's updatedAt
+ * stands in for "when it was last suggested": while a trade is ACCEPTED, the
+ * meetup fields are what writes to it.
+ */
+const CHANGE_OWN_COOLDOWN_MS = 2 * 60 * 1000
 const CLOCK_SLACK_MS = 2 * 60 * 1000
 
 const bodySchema = z.strictObject({
@@ -148,6 +157,7 @@ const TRADE_SELECT = {
   requestedItemId: true,
   meetupCountersBySender: true,
   meetupCountersByReceiver: true,
+  updatedAt: true,
   ...MEETUP_SELECT,
 } as const
 
@@ -349,8 +359,17 @@ async function proposeMeetup(
   } else if (trade.meetupHubId === null) {
     guard = { meetupHubId: null }
   } else if (trade.meetupProposedBySender === viewerIsSender && trade.meetupAgreedAt === null) {
-    // "Change suggestion": your own, still unanswered.
-    guard = { meetupProposedBySender: viewerIsSender, meetupAgreedAt: null }
+    // "Change suggestion": your own, still unanswered. Not a counter, but not
+    // more than once every CHANGE_OWN_COOLDOWN_MS (10 Dec 2026), checked in
+    // the WHERE too so two quick taps cannot both land.
+    const cutoff = new Date(now - CHANGE_OWN_COOLDOWN_MS)
+    if (trade.updatedAt > cutoff) {
+      return conflict("You changed your suggestion a moment ago. Give the other trader a couple of minutes to see it first.", {
+        rule: "MEETUP_CHANGE_TOO_SOON",
+        plan: v1MeetupPlan(trade),
+      })
+    }
+    guard = { meetupProposedBySender: viewerIsSender, meetupAgreedAt: null, updatedAt: { lt: cutoff } }
   } else {
     return planConflict(
       trade.meetupAgreedAt ? "MEETUP_ALREADY_AGREED" : "MEETUP_PENDING_FROM_PARTNER",
