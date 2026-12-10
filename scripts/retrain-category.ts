@@ -46,7 +46,7 @@ import { resolve } from "node:path"
 import prisma from "../src/lib/prisma"
 import { embedPhoto, embedPhotoFlipped, meanProbs } from "../src/lib/item-classifier"
 import { describeEnabled, describeListingPhoto, FALLBACK_BELOW } from "../src/lib/item-describe"
-import { parseCsv } from "./lib/csv"
+import { parseCsv, toCsv } from "./lib/csv"
 import { CATEGORY_PROMPTS } from "./lib/category-prompts"
 
 const MODEL_JSON = resolve(__dirname, "../models/category-model.json")
@@ -58,6 +58,7 @@ const EXTERNAL_LABELS = resolve(__dirname, "../ml-data/external-labels.json")
 const LABEL_REVIEW = resolve(__dirname, "../ml-data/label-review.csv")
 const CLAUDE_FALLBACK = process.argv.includes("--claude-fallback")
 const CLAUDE_ANSWERS = resolve(__dirname, "../ml-data/claude-categories.json")
+const MISSES_CSV = resolve(__dirname, "../ml-data/misses.csv")
 // 1 = whenever Claude is sure (identify calls Claude for every photo anyway,
 // for the title and description, so a higher line costs nothing extra).
 const FALLBACK_LINES = [0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 1]
@@ -69,7 +70,7 @@ async function main() {
   const cats: string[] = current.cats
   const items = await prisma.item.findMany({
     where: { status: { in: ["AVAILABLE", "IN_TRADE", "TRADED", "OWNED"] as never }, moderationHiddenAt: null },
-    select: { id: true, category: true, images: { select: { url: true }, orderBy: { position: "asc" } } },
+    select: { id: true, title: true, category: true, images: { select: { url: true }, orderBy: { position: "asc" } } },
   })
   const cache: Record<string, number[]> = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, "utf8")) : {}
 
@@ -340,6 +341,20 @@ async function main() {
         return `| ${name[0].toUpperCase() + name.slice(1)}${line === FALLBACK_BELOW ? " (identify's default)" : ""} | **${((right / L) * 100).toFixed(1)}%** | ${sent} of ${L} (${((sent / L) * 100).toFixed(0)}%) |`
       })
       if (bestLine > 0) console.log(`[retrain] best: AI_IDENTIFY_FALLBACK_BELOW=${bestLine} -> ${((bestRight / L) * 100).toFixed(1)}% top-1 per listing`)
+      // The listings still wrong at the best line, to see why (10 Dec 2026):
+      // a wrong label, a photo nobody can read, or a confusion between two
+      // categories. Only the cached answers are used: no new Claude calls.
+      const titles = new Map(items.map((it) => [it.id, it.title]))
+      const misses: string[][] = []
+      for (const r of read) {
+        const a = bestLine >= 1 || r.conf < bestLine ? answers[r.photos[0].url ?? ""] : undefined
+        const guess = a && a.clear ? cats.indexOf(a.category) : r.top
+        if (guess === r.photos[0].cat) continue
+        const ans = answers[r.photos[0].url ?? ""]
+        misses.push([r.photos[0].item, titles.get(r.photos[0].item) ?? "", r.photos[0].url ?? "", cats[r.photos[0].cat], cats[r.top], String(Math.round(r.conf * 100)), ans ? ans.category : "", ans ? (ans.clear ? "yes" : "no") : "", a && a.clear ? "claude" : "model"])
+      }
+      writeFileSync(MISSES_CSV, toCsv(["item", "title", "photo", "label", "model", "model_pct", "claude", "claude_sure", "used"], misses))
+      console.log(`[retrain] wrote ml-data/misses.csv: the ${misses.length} listings still wrong`)
     }
   }
 
