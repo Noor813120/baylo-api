@@ -19,6 +19,15 @@
 //
 // It only writes when the new model scores at least as well as the number
 // recorded for the current one (minus a point), unless --force.
+//
+// --external (10 Dec 2026): also train on the outside photos Claude labelled
+// with scripts/label-external-photos.ts (ml-data/external-labels.json), at
+// most --external-per-cat of them a category (default 200). They are added to
+// the TRAINING side of every fold only; every score printed is still on
+// Baylo's own listing photos. Each outside photo is tried at a weight of 0.5
+// and 1 against Baylo's own (and none at all), and the best of those is kept,
+// so outside photos that do not help are left out.
+import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import prisma from "../src/lib/prisma"
@@ -28,6 +37,9 @@ import { CATEGORY_PROMPTS } from "./lib/category-prompts"
 const MODEL_JSON = resolve(__dirname, "../models/category-model.json")
 const CACHE = resolve(__dirname, "../ml-data/embeddings.json")
 const FORCE = process.argv.includes("--force")
+const EXTERNAL = process.argv.includes("--external")
+const PER_CAT = Number(process.argv[process.argv.indexOf("--external-per-cat") + 1]) || 200
+const EXTERNAL_LABELS = resolve(__dirname, "../ml-data/external-labels.json")
 
 import { dot, fit, softmax, type Row } from "./lib/logreg"
 
@@ -62,6 +74,30 @@ async function main() {
       }
       rows.push({ item: it.id, cat: k, e })
     }
+  }
+  // ── Outside photos (--external): training only, never tested on ──
+  const extRows: Row[] = []
+  if (EXTERNAL) {
+    if (!existsSync(EXTERNAL_LABELS)) throw new Error("No ml-data/external-labels.json: run scripts/label-external-photos.ts first")
+    const labels: Record<string, { file: string; category: string | null }> = JSON.parse(readFileSync(EXTERNAL_LABELS, "utf8"))
+    const perCat = new Map<number, number>()
+    // Sorted by key (a hash), so the capped subset is the same every run.
+    for (const [key, l] of Object.entries(labels).sort(([a], [b]) => a.localeCompare(b))) {
+      const k = l.category ? cats.indexOf(l.category) : -1
+      if (k < 0 || (perCat.get(k) ?? 0) >= PER_CAT || !existsSync(l.file)) continue
+      let e = cache[`sha1:${key}`]
+      if (!e) {
+        const buf = readFileSync(l.file)
+        if (createHash("sha1").update(buf).digest("hex") !== key) continue // the file changed since it was labelled
+        const out = await embedPhoto(buf).catch(() => null)
+        if (!out) continue
+        e = cache[`sha1:${key}`] = out
+        if (++embedded % 20 === 0) console.log(`  embedded ${embedded} new photos ...`)
+      }
+      perCat.set(k, (perCat.get(k) ?? 0) + 1)
+      extRows.push({ item: `ext:${key}`, cat: k, e })
+    }
+    console.log(`[retrain] ${extRows.length} outside photos for training: ${cats.map((c, k) => `${c} ${perCat.get(k) ?? 0}`).join(", ")}`)
   }
   mkdirSync(resolve(__dirname, "../ml-data"), { recursive: true })
   writeFileSync(CACHE, JSON.stringify(cache))
@@ -111,26 +147,38 @@ async function main() {
   // scored on the same held-out photos, and the best mix is kept.
   const ids = [...new Set(rows.map((r) => r.item))].sort()
   const fold = new Map(ids.map((id, i) => [id, i % 5]))
-  const folds: { m: { coef: number[][]; intercept: number[] }; test: Row[] }[] = []
-  for (let f = 0; f < 5; f++) {
-    folds.push({ m: fit(rows.filter((r) => fold.get(r.item) !== f), K, D), test: rows.filter((r) => fold.get(r.item) === f) })
-    console.log(`  fold ${f + 1}/5 done`)
+  type Fold = { m: { coef: number[][]; intercept: number[] }; test: Row[] }
+  // One set of folds per outside-photo weight; 0 is Baylo's photos alone.
+  const EXT_WEIGHTS = extRows.length > 0 ? [0, 0.5, 1] : [0]
+  const foldsBy = new Map<number, Fold[]>()
+  for (const xw of EXT_WEIGHTS) {
+    const extra = xw > 0 ? extRows.map((r) => ({ ...r, w: xw })) : []
+    const fs: Fold[] = []
+    for (let f = 0; f < 5; f++) {
+      fs.push({ m: fit([...rows.filter((r) => fold.get(r.item) !== f), ...extra], K, D), test: rows.filter((r) => fold.get(r.item) === f) })
+      console.log(`  ${xw > 0 ? `outside photos at ${xw}, ` : ""}fold ${f + 1}/5 done`)
+    }
+    foldsBy.set(xw, fs)
   }
-  let best = { zs: zsOptions[0], w: current.photo_weight as number, top1: -1 }
-  for (const opt of zsOptions) {
-    for (const w of WEIGHTS) {
-      let t1 = 0
-      for (const { m, test } of folds) for (const r of test) {
-        const p = predictWith(m, opt.zs, w, r.e)
-        if (p.indexOf(Math.max(...p)) === r.cat) t1++
+  let best = { zs: zsOptions[0], w: current.photo_weight as number, xw: 0, top1: -1 }
+  for (const xw of EXT_WEIGHTS) {
+    for (const opt of zsOptions) {
+      for (const w of WEIGHTS) {
+        let t1 = 0
+        for (const { m, test } of foldsBy.get(xw)!) for (const r of test) {
+          const p = predictWith(m, opt.zs, w, r.e)
+          if (p.indexOf(Math.max(...p)) === r.cat) t1++
+        }
+        console.log(`  ${xw > 0 ? `outside photos at ${xw}, ` : extRows.length > 0 ? "no outside photos, " : ""}${opt.name}, classifier weight ${w}: ${((t1 / rows.length) * 100).toFixed(1)}% top-1`)
+        if (t1 > best.top1) best = { zs: opt, w, xw, top1: t1 }
       }
-      console.log(`  ${opt.name}, classifier weight ${w}: ${((t1 / rows.length) * 100).toFixed(1)}% top-1`)
-      if (t1 > best.top1) best = { zs: opt, w, top1: t1 }
     }
   }
-  console.log(`[retrain] best mix: ${best.zs.name}, classifier weight ${best.w}`)
+  console.log(`[retrain] best mix: ${best.zs.name}, classifier weight ${best.w}${extRows.length > 0 ? `, outside photos ${best.xw > 0 ? `at ${best.xw}` : "left out"}` : ""}`)
   const zs = best.zs.zs
   const w = best.w
+  const folds = foldsBy.get(best.xw)!
+  const extUsed = best.xw > 0 ? extRows.length : 0
 
   let top1 = 0, top3 = 0
   const perCat = cats.map(() => ({ n: 0, top1: 0, top3: 0 }))
@@ -158,7 +206,7 @@ async function main() {
     ``,
     `Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC by \`npm run retrain:category\`.`,
     ``,
-    `**How it was tested:** 5-fold cross-validation grouped by listing. Every listing's photos were guessed by a model that never saw that listing, through the same pipeline /api/ai/identify uses (0.5 x classifier trained on Baylo photos + 0.5 x zero-shot prompts).`,
+    `**How it was tested:** 5-fold cross-validation grouped by listing. Every listing's photos were guessed by a model that never saw that listing, through the same pipeline /api/ai/identify uses (${w} x classifier + ${(1 - w).toFixed(1)} x zero-shot prompts). Only Baylo listing photos are ever tested on.`,
     ``,
     `| | Result |`,
     `|---|---|`,
@@ -167,6 +215,7 @@ async function main() {
     `| Right category in the top 3 | **${(acc3 * 100).toFixed(1)}%** |`,
     `| Previous model, first guess | ${(prev * 100).toFixed(1)}% |`,
     `| Mix used | ${best.zs.name}, classifier weight ${w} |`,
+    `| Outside photos in training | ${extUsed > 0 ? `${extUsed}, labelled by Claude Haiku 5.5, weight ${best.xw} (never in the test)` : extRows.length > 0 ? `${extRows.length} tried, left out: they did not help` : "none"} |`,
     ``,
     `## By category`,
     ``,
@@ -191,7 +240,7 @@ async function main() {
     console.log("[retrain] lower than the current model, so nothing was written. Add --force to write anyway.")
     return
   }
-  const final = fit(rows, K, D)
+  const final = fit([...rows, ...(best.xw > 0 ? extRows.map((r) => ({ ...r, w: best.xw })) : [])], K, D)
   const date = new Date().toISOString().slice(0, 10)
   writeFileSync(MODEL_JSON, JSON.stringify({
     ...current,
@@ -199,7 +248,7 @@ async function main() {
     lr_intercept: final.intercept,
     zs_text: zs,
     photo_weight: w,
-    about: `Category classifier for /api/ai/identify (retrained ${date}): CLIP ViT-B/32 image embeddings -> ${w} x logistic regression trained on Baylo listing photos + ${1 - w} x zero-shot text prompts. Cross-validated on ${rows.length} photos from ${listings} listings through the production pipeline: ${(acc1 * 100).toFixed(1)}% top-1, ${(acc3 * 100).toFixed(1)}% top-3.`,
+    about: `Category classifier for /api/ai/identify (retrained ${date}): CLIP ViT-B/32 image embeddings -> ${w} x logistic regression trained on Baylo listing photos${extUsed > 0 ? ` (plus ${extUsed} outside product photos labelled by Claude, weight ${best.xw})` : ""} + ${1 - w} x zero-shot text prompts. Cross-validated on ${rows.length} photos from ${listings} listings through the production pipeline: ${(acc1 * 100).toFixed(1)}% top-1, ${(acc3 * 100).toFixed(1)}% top-3.`,
   }))
   console.log("[retrain] wrote models/category-model.json. Restart dev to use it; commit the file to ship it.")
 }

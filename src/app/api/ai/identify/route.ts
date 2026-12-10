@@ -4,6 +4,7 @@ import { fetchAllowedImage, isAllowedImageUrl } from "@/lib/safe-image-url"
 import { enforceRateLimit } from "@/lib/rate-limit-config"
 import { identifySchema, parseBody } from "@/lib/validation"
 import { classifyPhoto } from "@/lib/item-classifier"
+import { chooseCategory, describeListingPhoto } from "@/lib/item-describe"
 
 const PERISHABLE_MIN_CONFIDENCE = 0.5
 import { MEDICINE_BLOCKED_MESSAGE } from "@/lib/prohibited"
@@ -16,8 +17,9 @@ export const dynamic = "force-dynamic"
  *
  * The category is decided by the SYSTEM from the photo (@/lib/item-classifier:
  * CLIP image embeddings, a classifier trained on Baylo's own listing photos,
- * and zero-shot prompts), run on this server. No paid API and no third party
- * sees the photo. It replaces the paid vision call, which also suggested
+ * and zero-shot prompts), run on this server; no paid API decides it. (The
+ * title and description do use one since 10 Dec 2026: see THE WORDS below.)
+ * It replaces the paid vision call, which also suggested
  * tags and a brand; tags are now the person's to fill in, and the brand
  * comes back from the same model since 2 Dec 2026 (models/detail-model.json). The condition is
  * suggested by the same model (2 Dec 2026, models/condition-model.json).
@@ -42,6 +44,19 @@ export const dynamic = "force-dynamic"
  *
  * A model that cannot run answers 503 AI_UNAVAILABLE, as before: the app then
  * asks the person to type, and the outage is visible in logs.
+ *
+ * ── THE WORDS (10 Dec 2026) ─────────────────────────────────────────────────
+ *
+ * The category above is still Baylo's model's. After it, the first photo
+ * (downscaled) goes to Claude Haiku 5.5 for a title and a short description
+ * (@/lib/item-describe), so on these calls Anthropic sees the photo:
+ *   name         Claude's title when it answered, else the model's name
+ *   description  Claude's description, or null
+ *   textBy       "claude" | "baylo-model"
+ *   categoryBy   "baylo-model", or "claude" only with
+ *                AI_IDENTIFY_CATEGORY_FALLBACK=on and an unsure model
+ * AI_IDENTIFY_DESCRIBE=off turns the Claude step off; so does a missing key.
+ * A Claude failure is never a failed identify: the model's answer stands.
  */
 export async function POST(req: NextRequest) {
   const session = await resolveSession()
@@ -66,7 +81,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const more = (await Promise.all(moreImageUrls.map((u) => fetchAllowedImage(u).catch(() => null)))).filter((b): b is Buffer => b !== null)
-    const result = await classifyPhoto(await fetchAllowedImage(imageUrl), more)
+    const first = await fetchAllowedImage(imageUrl)
+    const result = await classifyPhoto(first, more)
     if (!result) throw new Error("model unavailable")
     // Medicines are not allowed (1 Dec 2026): the photo step stops here, and
     // the attempt counts toward the three that file a report.
@@ -77,17 +93,26 @@ export async function POST(req: NextRequest) {
         { status: 422 },
       )
     }
+    // Medicine already stopped above, so a blocked photo never reaches Claude.
+    const words = await describeListingPhoto(first, result)
+    const chosen = chooseCategory(result, words)
+    const category = chosen.category
+    // The confidence and top three stay the model's; with the fallback the
+    // app shows Claude's pick first and the model's three as the other choices.
     return NextResponse.json({
-      name: result.name,
-      category: result.category,
+      name: words?.title || result.name,
+      description: words?.description || null,
+      textBy: words ? "claude" : "baylo-model",
+      categoryBy: chosen.by,
+      category,
       // The photo model's condition guess (2 Dec 2026) pre-fills the field;
       // the person changes it. Since 3 Dec it is averaged over every photo
       // sent and only used when it clears the model's confidence line: under
       // it the field starts at the neutral GOOD and `conditionSure` is false,
       // which the app shows as "check this". Food has an amount instead.
-      condition: result.category !== "FOOD" && result.condition?.sure ? result.condition.value : "GOOD",
-      conditionConfidence: result.category !== "FOOD" && result.condition ? Math.round(result.condition.confidence * 100) : null,
-      conditionSure: result.category !== "FOOD" && result.condition ? result.condition.sure : false,
+      condition: category !== "FOOD" && result.condition?.sure ? result.condition.value : "GOOD",
+      conditionConfidence: category !== "FOOD" && result.condition ? Math.round(result.condition.confidence * 100) : null,
+      conditionSure: category !== "FOOD" && result.condition ? result.condition.sure : false,
       tags: [],
       // 2 Dec 2026: the photo model names a brand when it matches one clearly
       // (@/lib/item-classifier, models/detail-report.md). The name already
@@ -97,10 +122,11 @@ export async function POST(req: NextRequest) {
       brandEvidence: result.brand ? "photo" : null,
       // Only a confident FOOD answer pre-ticks "perishable" (1 Dec 2026); a
       // shaky one leaves it for the person to tick.
-      perishable: result.category === "FOOD" && result.confidence >= PERISHABLE_MIN_CONFIDENCE,
+      perishable: category === "FOOD" && (chosen.by === "claude" || result.confidence >= PERISHABLE_MIN_CONFIDENCE),
       quantity: null,
       unit: null,
-      categoryConfidence: Math.round(result.confidence * 100),
+      // Left out when Claude chose: the number is the model's, for its own guess.
+      categoryConfidence: chosen.by === "claude" ? undefined : Math.round(result.confidence * 100),
       categoryTop3: result.top3.map((t) => ({ category: t.category, confidence: Math.round(t.confidence * 100) })),
       source: "baylo-model",
     })

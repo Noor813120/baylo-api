@@ -23,6 +23,7 @@
     "train:screenshots": "tsx --tsconfig tsconfig.json --env-file=.env scripts/train-screenshots.ts",
     "check:brands": "tsx --tsconfig tsconfig.json scripts/check-brands.ts",
     "medicine:test-photos": "node scripts/fetch-medicine-test.mjs",
+    "label:photos": "tsx --tsconfig tsconfig.json --env-file=.env scripts/label-external-photos.ts",
     "retrain:category": "tsx --tsconfig tsconfig.json --env-file=.env scripts/retrain-category.ts",
     "tune:recommender": "tsx --tsconfig tsconfig.json --env-file=.env scripts/tune-recommender.ts",
     "report:recommender": "tsx --tsconfig tsconfig.json --env-file=.env scripts/recommender-pack.ts",

@@ -1,0 +1,65 @@
+// Checks @/lib/item-describe (the Claude title and description step of
+// /api/ai/identify) against a local stand-in for the Anthropic API, so it
+// needs no key and spends nothing (10 Dec 2026):
+//
+//   npx tsx --tsconfig tsconfig.json scripts/verify-item-describe.ts
+//
+// Covers: the request (Haiku 5.5, thinking off, no temperature, structured
+// output, the photo downscaled, the model's category in the prompt), the
+// title cut to length at a word, the category rule with the fallback off and
+// on, and that every failure is null so identify keeps the model's answer.
+/* eslint-disable @typescript-eslint/no-explicit-any -- a test double for HTTP JSON */
+import http from "node:http"
+import sharp from "sharp"
+let lastBody: any = null
+let reply: any = { title: "  Blue   insulated tumbler with handle and straw, 40 oz, Stanley Quencher style extra words here ", description: "A blue stainless steel tumbler with a handle and a straw.", category: "OTHER", clear: true }
+let status = 200
+const server = http.createServer((req, res) => {
+  let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => {
+    lastBody = JSON.parse(b)
+    if (status !== 200) { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify({ type: "error", error: { type: "overloaded_error", message: "x" } })); return }
+    res.writeHead(200, { "content-type": "application/json" })
+    res.end(JSON.stringify({ id: "msg_1", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason: "end_turn", stop_sequence: null,
+      content: [{ type: "text", text: JSON.stringify(reply) }], usage: { input_tokens: 900, output_tokens: 60 } }))
+  })
+})
+let pass = 0, fail = 0
+const ok = (c: boolean, m: string) => { if (c) pass++; else fail++; console.log(`${c ? "PASS" : "FAIL"} ${m}`) }
+server.listen(0, async () => {
+  const port = (server.address() as any).port
+  process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${port}`
+  process.env.ANTHROPIC_API_KEY = "test-dummy"
+  const { describeListingPhoto, chooseCategory, TITLE_MAX } = await import("@/lib/item-describe")
+  const img = await sharp({ create: { width: 2000, height: 1500, channels: 3, background: "#3366cc" } }).jpeg().toBuffer()
+  const model = { category: "SPORTS", confidence: 0.3, top3: [{ category: "SPORTS", confidence: 0.3 }, { category: "OTHER", confidence: 0.25 }, { category: "TOYS", confidence: 0.1 }], brand: null }
+  const d = await describeListingPhoto(img, model)
+  ok(!!d, "returns a description")
+  ok(d!.title.length <= TITLE_MAX && !/\s{2}/.test(d!.title) && !/\s$/.test(d!.title), `title tidied to ${d!.title.length} chars: "${d!.title}"`)
+  ok(lastBody.model === "claude-haiku-5-5", "uses Haiku 5.5")
+  ok(lastBody.thinking?.type === "disabled" && lastBody.temperature === undefined, "thinking off, no temperature")
+  ok(lastBody.output_config?.format?.type === "json_schema", "structured output schema sent")
+  const imgBlock = lastBody.messages[0].content[0]
+  const sent = await sharp(Buffer.from(imgBlock.source.data, "base64")).metadata()
+  ok(imgBlock.type === "image" && Math.max(sent.width!, sent.height!) <= 768, `photo downscaled to ${sent.width}x${sent.height}`)
+  ok(/SPORTS/.test(lastBody.messages[0].content[1].text), "model's category is in the prompt")
+  // category choice
+  delete process.env.AI_IDENTIFY_CATEGORY_FALLBACK
+  ok(chooseCategory(model, d).category === "SPORTS", "fallback off: model's category kept even when unsure")
+  process.env.AI_IDENTIFY_CATEGORY_FALLBACK = "on"
+  ok(chooseCategory(model, d).category === "OTHER" && chooseCategory(model, d).by === "claude", "fallback on + unsure: Claude's category")
+  ok(chooseCategory({ ...model, confidence: 0.8 }, d).category === "SPORTS", "fallback on + sure: model's category")
+  ok(chooseCategory(model, { ...d!, clear: false }).category === "SPORTS", "fallback on + unclear photo: model's category")
+  ok(chooseCategory(model, null).category === "SPORTS", "no description: model's category")
+  delete process.env.AI_IDENTIFY_CATEGORY_FALLBACK
+  // failures
+  status = 529
+  ok((await describeListingPhoto(img, model)) === null, "API error -> null (identify keeps the model's name)")
+  status = 200
+  reply = { title: "", description: "", category: "OTHER", clear: false }
+  ok((await describeListingPhoto(img, model)) === null, "empty title -> null")
+  process.env.AI_IDENTIFY_DESCRIBE = "off"
+  lastBody = null
+  ok((await describeListingPhoto(img, model)) === null && lastBody === null, "AI_IDENTIFY_DESCRIBE=off -> no call")
+  console.log(`${pass} passed, ${fail} failed`)
+  server.close(); process.exit(fail ? 1 : 0)
+})
