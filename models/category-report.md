@@ -1,6 +1,6 @@
 # Photo category model: accuracy report
 
-Generated 2026-12-10 15:21 UTC by `npm run retrain:category`.
+Generated 2026-12-10 22:03 UTC by `npm run retrain:category`.
 
 **How it was tested:** 5-fold cross-validation grouped by listing. Every listing's photos were guessed by a model that never saw that listing, through the same pipeline /api/ai/identify uses (0.4 x classifier + 0.6 x zero-shot prompts). Only Baylo listing photos are ever tested on.
 
@@ -14,7 +14,7 @@ Generated 2026-12-10 15:21 UTC by `npm run retrain:category`.
 | Per photo, right category in the top 3 | 89.9% |
 | Listings left out (photo shows no item) | 4 (marked SKIP in ml-data/label-review.csv) |
 | Labels corrected by a person | 11 listings (ml-data/label-review.csv: Claude flagged a disagreement, a person typed the right category) |
-| Previous model, first guess | 80.3% |
+| Previous model, first guess | 81.1% |
 | Mix used | current prompts, classifier weight 0.4 |
 | Outside photos in training | none |
 
@@ -25,13 +25,13 @@ The model answers; when its first guess is under the line, Claude Haiku 5.5 pick
 | Claude decides when the model is | Per listing, first guess right | Listings Claude decided |
 |---|---:|---:|
 | Never (the model alone) | 80.9% | 0 |
-| Under 35% | **84.7%** | 19 of 215 (9%) |
-| Under 45% | **88.4%** | 44 of 215 (20%) |
-| Under 55% | **87.4%** | 55 of 215 (26%) |
-| Under 65% | **88.8%** | 79 of 215 (37%) |
-| Under 75% (identify's default) | **88.4%** | 97 of 215 (45%) |
-| Under 85% | **87.9%** | 131 of 215 (61%) |
-| Always (when Claude is sure) | **88.4%** | 184 of 215 (86%) |
+| Under 35% | **85.6%** | 19 of 215 (9%) |
+| Under 45% | **89.3%** | 44 of 215 (20%) |
+| Under 55% | **88.8%** | 55 of 215 (26%) |
+| Under 65% (identify's default) | **90.2%** | 79 of 215 (37%) |
+| Under 75% | **90.7%** | 94 of 215 (44%) |
+| Under 85% | **91.2%** | 128 of 215 (60%) |
+| Always (when Claude is sure) | **91.6%** | 180 of 215 (84%) |
 
 ## By category (per photo)
 
