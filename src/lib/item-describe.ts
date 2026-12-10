@@ -35,8 +35,8 @@ export const TITLE_MAX = 60
 /** The app's description box takes 1000; a suggestion should be short. */
 export const DESCRIPTION_MAX = 300
 /** Under this first-guess confidence, and with the fallback switched on, Claude's category is used.
- * 0.75: best line in the 10 Dec 2026 retrain (87.5% per listing, models/category-report.md). */
-export const FALLBACK_BELOW = 0.75
+ * 0.65: best line in the 10 Dec 2026 retrain with the category guide (88.8% per listing, models/category-report.md). */
+export const FALLBACK_BELOW = 0.65
 const TIMEOUT_MS = 8_000
 
 export function describeEnabled(): boolean {
@@ -78,12 +78,12 @@ export const CATEGORY_GUIDE = [
   "BOOKS: books, textbooks, comics, magazines.",
   "CLOTHING: clothes, shoes, hats.",
   "COLLECTIBLES: things kept to collect: trading cards, photocards, figures, die-cast car collections, coins, stamps, vintage signs and memorabilia.",
-  "ELECTRONICS: gadgets and appliances: phones, laptops, computer parts, speakers, electric fans, refrigerators and freezers, kitchen appliances.",
+  "ELECTRONICS: gadgets and appliances: phones, laptops, computer parts, calculators, speakers, electric fans (mini and handheld fans too), refrigerators and freezers, kitchen appliances.",
   "FOOD: food and drinks.",
   "FURNITURE: tables, chairs, beds, cabinets, shelves and bookshelves (also when books are on them).",
   "GAMING: video game consoles, video games, controllers.",
   "MUSIC: musical instruments, vinyl records, CDs, cassettes.",
-  "OTHER: services such as tutoring or repairs, and anything no other category fits.",
+  "OTHER: school and office supplies (pens, pencils, notebooks, rulers, folders), services such as tutoring or repairs, and anything no other category fits.",
   "PETS: pet supplies: crates, cages, leashes, pet beds, pet food.",
   "PLANTS: plants, seeds, pots, gardening supplies.",
   "SPORTS: sports, fitness and outdoor gear: balls, dumbbells, camping tents, life vests, fishing rods.",

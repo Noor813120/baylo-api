@@ -26,6 +26,7 @@
     "fetch:abo": "node scripts/fetch-abo-sample.mjs",
     "label:photos": "tsx --tsconfig tsconfig.json --env-file=.env scripts/label-external-photos.ts",
     "review:labels": "tsx --tsconfig tsconfig.json --env-file=.env scripts/review-category-labels.ts",
+    "try:identify": "tsx --tsconfig tsconfig.json --env-file=.env scripts/try-identify.ts",
     "retrain:category": "tsx --tsconfig tsconfig.json --env-file=.env scripts/retrain-category.ts",
     "tune:recommender": "tsx --tsconfig tsconfig.json --env-file=.env scripts/tune-recommender.ts",
     "report:recommender": "tsx --tsconfig tsconfig.json --env-file=.env scripts/recommender-pack.ts",
