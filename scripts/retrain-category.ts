@@ -293,16 +293,32 @@ async function main() {
       })
       const ask = read.filter((r) => r.conf < Math.max(...FALLBACK_LINES) && r.photos[0].url && !answers[r.photos[0].url!])
       console.log(`[retrain] asking Claude about ${ask.length} unsure listings ...`)
+      // Each failure is printed with its reason, and tried up to three times;
+      // a listing Claude never answers counts as the model's answer, so a
+      // gap only ever understates the backup. Rerun to fill gaps: answers
+      // already given are kept.
+      let missed = 0
       for (const r of ask) {
-        try {
-          const res = await fetch(r.photos[0].url!)
-          if (!res.ok) continue
-          // The same call identify makes, with the same hint.
-          const d = await describeListingPhoto(Buffer.from(await res.arrayBuffer()), { category: cats[r.top], top3: r.top3, brand: null })
-          if (d) answers[r.photos[0].url!] = { category: d.claudeCategory, clear: d.clear }
-        } catch { /* counted as the model's answer */ }
+        const url = r.photos[0].url!
+        let why = ""
+        for (let attempt = 1; attempt <= 3 && !answers[url]; attempt++) {
+          try {
+            const res = await fetch(url)
+            if (!res.ok) { why = `photo download ${res.status}`; if (res.status === 404 || res.status === 410) break; continue }
+            // The same call identify makes, with the same hint.
+            const d = await describeListingPhoto(Buffer.from(await res.arrayBuffer()), { category: cats[r.top], top3: r.top3, brand: null })
+            if (d) answers[url] = { category: d.claudeCategory, clear: d.clear }
+            else why = "no answer from Claude (see the line above)"
+          } catch (err) {
+            why = `photo download failed: ${err instanceof Error ? err.message : "error"}`
+          }
+          if (!answers[url] && attempt < 3) await new Promise((ok) => setTimeout(ok, 1500 * attempt))
+        }
+        if (!answers[url]) { missed++; console.log(`  no Claude answer for ${r.photos[0].item}: ${why}`) }
       }
       writeFileSync(CLAUDE_ANSWERS, JSON.stringify(answers))
+      const unsure = read.filter((r) => r.conf < Math.max(...FALLBACK_LINES)).length
+      console.log(`[retrain] Claude answered ${unsure - missed} of ${unsure} unsure listings${missed ? ` (${missed} counted as the model's answer; rerun to retry them)` : ""}`)
       fallbackRows = FALLBACK_LINES.map((line) => {
         let right = 0, sent = 0
         for (const r of read) {

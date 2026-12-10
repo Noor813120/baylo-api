@@ -131,7 +131,9 @@ export async function describeListingPhoto(image: Buffer, model: Pick<Classifica
     return { title, description, claudeCategory: out.category, clear: out.clear }
   } catch (e) {
     const status = e instanceof Anthropic.APIError ? e.status : undefined
-    console.error(`[identify/describe] failed: ${`${e instanceof Error ? e.name : "unknown"} ${status ?? ""}`.trim()}`)
+    // The error's class ("APIConnectionTimeoutError", "RateLimitError") and
+    // status; never its message, which can quote the upstream body.
+    console.error(`[identify/describe] failed: ${`${e instanceof Error ? e.constructor.name : "unknown"} ${status ?? ""}`.trim()}`)
     return null
   }
 }
