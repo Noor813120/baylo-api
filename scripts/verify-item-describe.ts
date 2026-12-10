@@ -82,6 +82,12 @@ server.listen(0, async () => {
   ok(chooseCategory({ ...model, confidence: 0.99 }, d).category === "OTHER", "line 1: Claude's category whenever Claude is sure")
   ok(chooseCategory({ ...model, confidence: 0.99 }, { ...d!, clear: false }).category === "SPORTS", "line 1 + unclear photo: model's category")
   delete process.env.AI_IDENTIFY_FALLBACK_BELOW
+  process.env.AI_IDENTIFY_UNCLEAR_BELOW = "0.5"
+  ok(chooseCategory({ ...model, confidence: 0.3 }, { ...d!, clear: false }).by === "claude", "unclear line 0.5 + model at 30%: Claude's category")
+  ok(chooseCategory({ ...model, confidence: 0.6 }, { ...d!, clear: false }).by === "baylo-model", "unclear line 0.5 + model at 60%: model's category")
+  process.env.AI_IDENTIFY_UNCLEAR_BELOW = "junk"
+  ok(chooseCategory({ ...model, confidence: 0.01 }, { ...d!, clear: false }).by === "baylo-model", "unclear line not a number: default (never)")
+  delete process.env.AI_IDENTIFY_UNCLEAR_BELOW
   delete process.env.AI_IDENTIFY_CATEGORY_FALLBACK
   // failures
   status = 529
