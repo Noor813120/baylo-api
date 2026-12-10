@@ -4,7 +4,7 @@ import { fetchAllowedImage, isAllowedImageUrl } from "@/lib/safe-image-url"
 import { enforceRateLimit } from "@/lib/rate-limit-config"
 import { identifySchema, parseBody } from "@/lib/validation"
 import { classifyPhoto } from "@/lib/item-classifier"
-import { chooseCategory, describeListingPhoto } from "@/lib/item-describe"
+import { chooseCategory, describeListingPhoto, medicineVerdict } from "@/lib/item-describe"
 
 const PERISHABLE_MIN_CONFIDENCE = 0.5
 import { MEDICINE_BLOCKED_MESSAGE } from "@/lib/prohibited"
@@ -84,17 +84,23 @@ export async function POST(req: NextRequest) {
     const first = await fetchAllowedImage(imageUrl)
     const result = await classifyPhoto(first, more)
     if (!result) throw new Error("model unavailable")
+    // Claude's title, description and category, and since 10 Dec 2026 its
+    // view on medicine: asked once, before the medicine decision.
+    const words = await describeListingPhoto(first, result)
     // Medicines are not allowed (1 Dec 2026): the photo step stops here, and
-    // the attempt counts toward the three that file a report.
-    if (result.medicine?.blocked) {
-      const { flags, reported } = await recordMedicineFlag(session.user.id, `photo (${Math.round(result.medicine.score * 100)}% medicine)`)
+    // the attempt counts toward the three that file a report. Claude decides
+    // when it sees the photo clearly, the photo model otherwise
+    // (@/lib/item-describe medicineVerdict): a pen is let through, with no
+    // flag, and medicine the photo model missed is stopped.
+    const med = medicineVerdict(result, words)
+    if (med.blocked) {
+      const { flags, reported } = await recordMedicineFlag(session.user.id, `photo (${Math.round((result.medicine?.score ?? 0) * 100)}% medicine)`)
       return NextResponse.json(
         { error: `${MEDICINE_BLOCKED_MESSAGE} ${medicineFlagLine(flags)}`, code: "MEDICINE_NOT_ALLOWED", flags, reported },
         { status: 422 },
       )
     }
-    // Medicine already stopped above, so a blocked photo never reaches Claude.
-    const words = await describeListingPhoto(first, result)
+    if (med.overruledByClaude) console.info(`[identify/medicine] model ${Math.round((result.medicine?.score ?? 0) * 100)}% medicine (${result.medicine?.blocked ? "would block" : "would allow"}), Claude: ${med.blocked ? "medicine" : "not medicine"}; Claude decided`)
     const chosen = chooseCategory(result, words)
     const category = chosen.category
     // The confidence and top three stay the model's; with the fallback the

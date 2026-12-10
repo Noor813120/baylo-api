@@ -57,6 +57,7 @@ const PER_CAT = Number(process.argv[process.argv.indexOf("--external-per-cat") +
 const EXTERNAL_LABELS = resolve(__dirname, "../ml-data/external-labels.json")
 const LABEL_REVIEW = resolve(__dirname, "../ml-data/label-review.csv")
 const CLAUDE_FALLBACK = process.argv.includes("--claude-fallback")
+const TUNE = process.argv.includes("--tune")
 // One file per version of identify's instructions to Claude: a change to
 // them is measured with fresh answers, and older answers stay on disk.
 const CLAUDE_ANSWERS = resolve(__dirname, `../ml-data/claude-categories-${PROMPT_VERSION}.json`)
@@ -198,37 +199,52 @@ async function main() {
   const ids = [...new Set(rows.map((r) => r.item))].sort()
   const fold = new Map(ids.map((id, i) => [id, i % 5]))
   type Fold = { m: { coef: number[][]; intercept: number[] }; test: Row[] }
-  // One set of folds per outside-photo weight; 0 is Baylo's photos alone.
+  // One set of folds per training setup. Always: each outside-photo weight
+  // (0 is Baylo's photos alone). With --tune (10 Dec 2026), also the
+  // regularisation strength, and training on each photo's mirror image as a
+  // second example ("mirror-trained"), which doubles the few photos a
+  // category has. Every setup is scored on the same held-out listings.
   const EXT_WEIGHTS = extRows.length > 0 ? [0, 0.5, 1] : [0]
-  const foldsBy = new Map<number, Fold[]>()
-  for (const xw of EXT_WEIGHTS) {
-    const extra = xw > 0 ? extRows.map((r) => ({ ...r, w: xw })) : []
+  const L2S = TUNE ? [1e-4, 1e-3, 1e-2, 3e-2] : [1e-3]
+  const AUGS = TUNE ? [false, true] : [false]
+  type Setup = { xw: number; l2: number; aug: boolean }
+  const setups: Setup[] = EXT_WEIGHTS.flatMap((xw) => L2S.flatMap((l2) => AUGS.map((aug) => ({ xw, l2, aug }))))
+  const setupName = (u: Setup) => [
+    u.xw > 0 ? `outside photos at ${u.xw}` : extRows.length > 0 ? "no outside photos" : "",
+    TUNE ? `L2 ${u.l2}` : "",
+    u.aug ? "mirror-trained" : "",
+  ].filter(Boolean).join(", ")
+  const mirrored = (rs: Row[]) => rs.flatMap((r) => (r.ef ? [r, { ...r, e: r.ef }] : [r]))
+  const foldsBy = new Map<Setup, Fold[]>()
+  for (const u of setups) {
+    const extra = u.xw > 0 ? extRows.map((r) => ({ ...r, w: u.xw })) : []
     const fs: Fold[] = []
     for (let f = 0; f < 5; f++) {
-      fs.push({ m: fit([...rows.filter((r) => fold.get(r.item) !== f), ...extra], K, D), test: rows.filter((r) => fold.get(r.item) === f) })
-      console.log(`  ${xw > 0 ? `outside photos at ${xw}, ` : ""}fold ${f + 1}/5 done`)
+      const train = [...rows.filter((r) => fold.get(r.item) !== f), ...extra]
+      fs.push({ m: fit(u.aug ? mirrored(train) : train, K, D, { l2: u.l2 }), test: rows.filter((r) => fold.get(r.item) === f) })
+      console.log(`  ${setupName(u) ? `${setupName(u)}: ` : ""}fold ${f + 1}/5 done`)
     }
-    foldsBy.set(xw, fs)
+    foldsBy.set(u, fs)
   }
-  let best = { zs: zsOptions[0], w: current.photo_weight as number, xw: 0, top1: -1 }
-  for (const xw of EXT_WEIGHTS) {
+  let best = { zs: zsOptions[0], w: current.photo_weight as number, u: setups[0], top1: -1 }
+  for (const u of setups) {
     for (const opt of zsOptions) {
       for (const w of WEIGHTS) {
         let t1 = 0
-        for (const { m, test } of foldsBy.get(xw)!) for (const r of test) {
+        for (const { m, test } of foldsBy.get(u)!) for (const r of test) {
           const p = predictWith(m, opt.zs, w, r.e)
           if (p.indexOf(Math.max(...p)) === r.cat) t1++
         }
-        console.log(`  ${xw > 0 ? `outside photos at ${xw}, ` : extRows.length > 0 ? "no outside photos, " : ""}${opt.name}, classifier weight ${w}: ${((t1 / rows.length) * 100).toFixed(1)}% top-1`)
-        if (t1 > best.top1) best = { zs: opt, w, xw, top1: t1 }
+        console.log(`  ${setupName(u) ? `${setupName(u)}, ` : ""}${opt.name}, classifier weight ${w}: ${((t1 / rows.length) * 100).toFixed(1)}% top-1`)
+        if (t1 > best.top1) best = { zs: opt, w, u, top1: t1 }
       }
     }
   }
-  console.log(`[retrain] best mix: ${best.zs.name}, classifier weight ${best.w}${extRows.length > 0 ? `, outside photos ${best.xw > 0 ? `at ${best.xw}` : "left out"}` : ""}`)
+  console.log(`[retrain] best mix: ${best.zs.name}, classifier weight ${best.w}${setupName(best.u) ? `, ${setupName(best.u)}` : ""}`)
   const zs = best.zs.zs
   const w = best.w
-  const folds = foldsBy.get(best.xw)!
-  const extUsed = best.xw > 0 ? extRows.length : 0
+  const folds = foldsBy.get(best.u)!
+  const extUsed = best.u.xw > 0 ? extRows.length : 0
 
   let top1 = 0, top3 = 0
   const perCat = cats.map(() => ({ n: 0, top1: 0, top3: 0 }))
@@ -294,7 +310,7 @@ async function main() {
     if (!describeEnabled()) {
       console.log("[retrain] --claude-fallback needs ANTHROPIC_API_KEY (and AI_IDENTIFY_DESCRIBE not off); skipped")
     } else {
-      const answers: Record<string, { category: string; clear: boolean }> = existsSync(CLAUDE_ANSWERS) ? JSON.parse(readFileSync(CLAUDE_ANSWERS, "utf8")) : {}
+      const answers: Record<string, { category: string; clear: boolean; medicine?: boolean }> = existsSync(CLAUDE_ANSWERS) ? JSON.parse(readFileSync(CLAUDE_ANSWERS, "utf8")) : {}
       const read = listingTests.map(({ m, photos }) => {
         const p = readListing(m, photos, bestRead.o)
         const order = p.map((x, k) => [x, k]).sort((a, b) => b[0] - a[0])
@@ -316,7 +332,7 @@ async function main() {
             if (!res.ok) { why = `photo download ${res.status}`; if (res.status === 404 || res.status === 410) break; continue }
             // The same call identify makes, with the same hint.
             const d = await describeListingPhoto(Buffer.from(await res.arrayBuffer()), { category: cats[r.top], top3: r.top3, brand: null })
-            if (d) answers[url] = { category: d.claudeCategory, clear: d.clear }
+            if (d) answers[url] = { category: d.claudeCategory, clear: d.clear, medicine: d.medicine }
             else why = "no answer from Claude (see the line above)"
           } catch (err) {
             why = `photo download failed: ${err instanceof Error ? err.message : "error"}`
@@ -343,6 +359,14 @@ async function main() {
         return `| ${name[0].toUpperCase() + name.slice(1)}${line === FALLBACK_BELOW ? " (identify's default)" : ""} | **${((right / L) * 100).toFixed(1)}%** | ${sent} of ${L} (${((sent / L) * 100).toFixed(0)}%) |`
       })
       if (bestLine > 0) console.log(`[retrain] best: AI_IDENTIFY_FALLBACK_BELOW=${bestLine} -> ${((bestRight / L) * 100).toFixed(1)}% top-1 per listing`)
+      // Medicine (10 Dec 2026): identify lets Claude decide when it sees the
+      // photo clearly, so a real listing Claude calls medicine would now be
+      // BLOCKED. These are the false blocks to look at (none is the goal).
+      const medTitles = new Map(items.map((it) => [it.id, it.title]))
+      const claudeMed = read.filter((r) => { const a = answers[r.photos[0].url ?? ""]; return a?.clear && a.medicine })
+      console.log(`[retrain] medicine: Claude would block ${claudeMed.length} of ${read.length} real listings${claudeMed.length ? ":" : " (none)"}`)
+      for (const r of claudeMed) console.log(`  ${r.photos[0].item}  "${medTitles.get(r.photos[0].item) ?? ""}"  label ${cats[r.photos[0].cat]}  ${r.photos[0].url ?? ""}`)
+
       // The listings still wrong at the best line, to see why (10 Dec 2026):
       // a wrong label, a photo nobody can read, or a confusion between two
       // categories. Only the cached answers are used: no new Claude calls.
@@ -380,8 +404,8 @@ async function main() {
     ...(skipped > 0 ? [`| Listings left out (photo shows no item) | ${skipped} (marked SKIP in ml-data/label-review.csv) |`] : []),
     `| Labels corrected by a person | ${fixed > 0 ? `${fixed} listings (ml-data/label-review.csv: Claude flagged a disagreement, a person typed the right category)` : "none"} |`,
     `| Previous model, first guess | ${(prev * 100).toFixed(1)}% |`,
-    `| Mix used | ${best.zs.name}, classifier weight ${w} |`,
-    `| Outside photos in training | ${extUsed > 0 ? `${extUsed}, labelled by Claude Haiku 5.5, weight ${best.xw} (never in the test)` : extRows.length > 0 ? `${extRows.length} tried, left out: they did not help` : "none"} |`,
+    `| Mix used | ${best.zs.name}, classifier weight ${w}${TUNE ? `, L2 ${best.u.l2}${best.u.aug ? ", trained on each photo and its mirror" : ""}` : ""} |`,
+    `| Outside photos in training | ${extUsed > 0 ? `${extUsed}, labelled by Claude Haiku 5.5, weight ${best.u.xw} (never in the test)` : extRows.length > 0 ? `${extRows.length} tried, left out: they did not help` : "none"} |`,
     ``,
     ...(fallbackRows.length > 0
       ? [
@@ -419,7 +443,8 @@ async function main() {
     console.log("[retrain] lower than the current model, so nothing was written. Add --force to write anyway.")
     return
   }
-  const final = fit([...rows, ...(best.xw > 0 ? extRows.map((r) => ({ ...r, w: best.xw })) : [])], K, D)
+  const finalRows = [...rows, ...(best.u.xw > 0 ? extRows.map((r) => ({ ...r, w: best.u.xw })) : [])]
+  const final = fit(best.u.aug ? mirrored(finalRows) : finalRows, K, D, { l2: best.u.l2 })
   const date = new Date().toISOString().slice(0, 10)
   writeFileSync(MODEL_JSON, JSON.stringify({
     ...current,
@@ -429,7 +454,7 @@ async function main() {
     photo_weight: w,
     average_photos: bestRead.o.multi,
     flip_average: bestRead.o.flip,
-    about: `Category classifier for /api/ai/identify (retrained ${date}): CLIP ViT-B/32 image embeddings -> ${w} x logistic regression trained on Baylo listing photos${extUsed > 0 ? ` (plus ${extUsed} outside product photos labelled by Claude, weight ${best.xw})` : ""} + ${+(1 - w).toFixed(2)} x zero-shot text prompts. Cross-validated on ${rows.length} photos from ${listings} listings through the production pipeline: ${(acc1 * 100).toFixed(1)}% top-1, ${(acc3 * 100).toFixed(1)}% top-3 per photo; per listing (${bestRead.o.name}) ${(lacc1 * 100).toFixed(1)}% top-1, ${(lacc3 * 100).toFixed(1)}% top-3.`,
+    about: `Category classifier for /api/ai/identify (retrained ${date}): CLIP ViT-B/32 image embeddings -> ${w} x logistic regression trained on Baylo listing photos${extUsed > 0 ? ` (plus ${extUsed} outside product photos labelled by Claude, weight ${best.u.xw})` : ""} + ${+(1 - w).toFixed(2)} x zero-shot text prompts. Cross-validated on ${rows.length} photos from ${listings} listings through the production pipeline: ${(acc1 * 100).toFixed(1)}% top-1, ${(acc3 * 100).toFixed(1)}% top-3 per photo; per listing (${bestRead.o.name}) ${(lacc1 * 100).toFixed(1)}% top-1, ${(lacc3 * 100).toFixed(1)}% top-3.`,
   }))
   console.log("[retrain] wrote models/category-model.json. Restart dev to use it; commit the file to ship it.")
 }
