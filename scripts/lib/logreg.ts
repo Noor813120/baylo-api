@@ -2,7 +2,7 @@
 // logistic regression on unit-length CLIP embeddings, and its helpers.
 
 /** `w` (10 Dec 2026): how much the row counts, 1 when absent; outside photos train at less than Baylo's own. */
-export type Row = { item: string; cat: number; e: number[]; w?: number }
+export type Row = { item: string; cat: number; e: number[]; w?: number; /** the mirrored photo's embedding */ ef?: number[]; url?: string }
 
 export function softmax(z: number[]): number[] {
   const m = Math.max(...z)

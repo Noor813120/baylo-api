@@ -46,6 +46,14 @@ interface Weights {
   names: string[]
   name_cats: string[]
   name_text: number[][]
+  /**
+   * Written by scripts/retrain-category.ts when cross-validation showed it
+   * helps (10 Dec 2026). average_photos: the category is averaged over the
+   * listing's photos sent (up to three). flip_average: each photo is also read
+   * mirrored and the two averaged. Absent means off, as before.
+   */
+  average_photos?: boolean
+  flip_average?: boolean
 }
 
 type Ort = typeof import("onnxruntime-web")
@@ -214,14 +222,54 @@ export interface Classification {
  * for the condition, which is averaged over all of them; the category, name,
  * brand and medicine check read the first photo, as before.
  */
+/** The category probabilities for one embedding: classifier and zero-shot, mixed. Shared with scripts/retrain-category.ts. */
+export function categoryProbs(w: Pick<Weights, "lr_coef" | "lr_intercept" | "zs_text" | "photo_weight">, e: readonly number[]): number[] {
+  const pLr = softmax(w.lr_coef.map((row, k) => dot(row, e) + w.lr_intercept[k]))
+  const pZs = softmax(w.zs_text.map((t) => 100 * dot(t, e)))
+  return pLr.map((x, k) => w.photo_weight * x + (1 - w.photo_weight) * pZs[k])
+}
+
+/** The mean of several probability vectors. */
+export function meanProbs(ps: readonly number[][]): number[] {
+  return ps[0].map((_, k) => ps.reduce((a, p) => a + p[k], 0) / ps.length)
+}
+
+/** The photo mirrored left to right, embedded like a photo. */
+async function embedFlipped(m: Loaded, image: Buffer): Promise<number[]> {
+  return embed(m, await sharp(image).rotate().flop().toBuffer())
+}
+
+/** For scripts/retrain-category.ts: the mirrored photo's embedding; null without the model. */
+export async function embedPhotoFlipped(image: Buffer): Promise<number[] | null> {
+  const m = await load()
+  return m ? embedFlipped(m, image) : null
+}
+
 export async function classifyPhoto(image: Buffer, morePhotos: Buffer[] = []): Promise<Classification | null> {
   const m = await load()
   if (!m) return null
   const e = await embed(m, image)
 
-  const pLr = softmax(m.w.lr_coef.map((row, k) => dot(row, e) + m.w.lr_intercept[k]))
-  const pZs = softmax(m.w.zs_text.map((t) => 100 * dot(t, e)))
-  const p = pLr.map((x, k) => m.w.photo_weight * x + (1 - m.w.photo_weight) * pZs[k])
+  // The other photos' embeddings, once: the category average and the
+  // condition both read them. One that will not decode is skipped.
+  const moreE: { buf: Buffer; e: number[] }[] = []
+  if (m.w.average_photos || m.cond) {
+    for (const more of morePhotos) {
+      try { moreE.push({ buf: more, e: await embed(m, more) }) } catch { /* costs the guess nothing */ }
+    }
+  }
+  // The category: from the first photo, or (when the retrain measured that it
+  // helps) averaged over the photos sent and/or each photo and its mirror.
+  // The name, brand and medicine check still read the first photo.
+  const views: { buf: Buffer; e: number[] }[] = [{ buf: image, e }, ...(m.w.average_photos ? moreE.slice(0, 2) : [])]
+  const ps: number[][] = []
+  for (const v of views) {
+    ps.push(categoryProbs(m.w, v.e))
+    if (m.w.flip_average) {
+      try { ps.push(categoryProbs(m.w, await embedFlipped(m, v.buf))) } catch { /* the photo alone */ }
+    }
+  }
+  const p = meanProbs(ps)
   const order = p.map((x, k) => [x, k] as const).sort((a, b) => b[0] - a[0])
   const top3 = order.slice(0, 3).map(([x, k]) => ({ category: m.w.cats[k], confidence: Math.round(x * 100) / 100 }))
 
@@ -298,15 +346,15 @@ export async function classifyPhoto(image: Buffer, morePhotos: Buffer[] = []): P
     // four tiles (about 0.2 s more per photo on the server).
     const c = m.cond
     const tiles = usesTiles(c)
-    const views: PhotoView[] = [{ global: e, tiles: tiles ? await embedTiles(m, image) : null }]
-    for (const more of morePhotos) {
+    const condViews: PhotoView[] = [{ global: e, tiles: tiles ? await embedTiles(m, image) : null }]
+    for (const more of moreE) {
       try {
-        views.push({ global: await embed(m, more), tiles: tiles ? await embedTiles(m, more) : null })
+        condViews.push({ global: more.e, tiles: tiles ? await embedTiles(m, more.buf) : null })
       } catch {
         // A second photo that will not decode costs the guess nothing.
       }
     }
-    condition = decide(c, listingProbs(c, views))
+    condition = decide(c, listingProbs(c, condViews))
   }
   // A brand keeps its own spelling ("bibigo", "iPhone"); a plain name gets a capital.
   const name = brand || /^[a-z][A-Z]/.test(n) ? n : n.charAt(0).toUpperCase() + n.slice(1)

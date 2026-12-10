@@ -43,6 +43,15 @@ export function describeEnabled(): boolean {
 export function categoryFallbackEnabled(): boolean {
   return process.env.AI_IDENTIFY_CATEGORY_FALLBACK === "on"
 }
+/**
+ * The confidence line for the fallback: FALLBACK_BELOW, or
+ * AI_IDENTIFY_FALLBACK_BELOW (0..1) when set, e.g. to the line the retrain
+ * report measured best.
+ */
+export function fallbackLine(): number {
+  const v = Number(process.env.AI_IDENTIFY_FALLBACK_BELOW)
+  return v > 0 && v < 1 ? v : FALLBACK_BELOW
+}
 
 const outputSchema = z.object({
   title: z.string(),
@@ -132,7 +141,7 @@ export async function describeListingPhoto(image: Buffer, model: Pick<Classifica
  * the model is unsure, and Claude read the photo clearly.
  */
 export function chooseCategory(model: Pick<Classification, "category" | "confidence">, d: Description | null): { category: string; by: "baylo-model" | "claude" } {
-  if (d && d.clear && categoryFallbackEnabled() && model.confidence < FALLBACK_BELOW && d.claudeCategory !== model.category) {
+  if (d && d.clear && categoryFallbackEnabled() && model.confidence < fallbackLine() && d.claudeCategory !== model.category) {
     return { category: d.claudeCategory, by: "claude" }
   }
   return { category: model.category, by: "baylo-model" }

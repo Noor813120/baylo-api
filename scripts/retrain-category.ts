@@ -27,11 +27,26 @@
 // Baylo's own listing photos. Each outside photo is tried at a weight of 0.5
 // and 1 against Baylo's own (and none at all), and the best of those is kept,
 // so outside photos that do not help are left out.
+//
+// Also since 10 Dec 2026:
+//   - ml-data/label-review.csv, when present: the categories a person typed in
+//     its `correct` column (scripts/review-category-labels.ts) replace the
+//     listing's for training AND scoring. The report says how many.
+//   - The score a LISTING gets is reported as well as the score per photo,
+//     and two ways of reading a listing are tried: averaging its photos (up to
+//     three, as the app sends) and reading each photo mirrored too. Whichever
+//     scores best is written into the model for identify to use.
+//   - --claude-fallback: also measures "ask Claude when the model is unsure"
+//     (AI_IDENTIFY_CATEGORY_FALLBACK=on) on the same held-out listings, with
+//     the same call identify makes, at several confidence lines. Needs
+//     ANTHROPIC_API_KEY; answers are kept in ml-data/claude-categories.json.
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import prisma from "../src/lib/prisma"
-import { embedPhoto } from "../src/lib/item-classifier"
+import { embedPhoto, embedPhotoFlipped, meanProbs } from "../src/lib/item-classifier"
+import { describeEnabled, describeListingPhoto, FALLBACK_BELOW } from "../src/lib/item-describe"
+import { parseCsv } from "./lib/csv"
 import { CATEGORY_PROMPTS } from "./lib/category-prompts"
 
 const MODEL_JSON = resolve(__dirname, "../models/category-model.json")
@@ -40,6 +55,10 @@ const FORCE = process.argv.includes("--force")
 const EXTERNAL = process.argv.includes("--external")
 const PER_CAT = Number(process.argv[process.argv.indexOf("--external-per-cat") + 1]) || 200
 const EXTERNAL_LABELS = resolve(__dirname, "../ml-data/external-labels.json")
+const LABEL_REVIEW = resolve(__dirname, "../ml-data/label-review.csv")
+const CLAUDE_FALLBACK = process.argv.includes("--claude-fallback")
+const CLAUDE_ANSWERS = resolve(__dirname, "../ml-data/claude-categories.json")
+const FALLBACK_LINES = [0.35, 0.45, 0.55, 0.65]
 
 import { dot, fit, softmax, type Row } from "./lib/logreg"
 
@@ -51,30 +70,52 @@ async function main() {
     select: { id: true, category: true, images: { select: { url: true }, orderBy: { position: "asc" } } },
   })
   const cache: Record<string, number[]> = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, "utf8")) : {}
+
+  // Corrections a person typed after scripts/review-category-labels.ts.
+  const fixes = new Map<string, string>()
+  if (existsSync(LABEL_REVIEW)) {
+    for (const r of parseCsv(readFileSync(LABEL_REVIEW, "utf8"))) {
+      const c = (r.correct ?? "").trim().toUpperCase()
+      if (!r.item || !c) continue
+      if (!cats.includes(c)) { console.log(`[retrain] label-review.csv: "${r.correct}" for ${r.item} is not a category, ignored`); continue }
+      fixes.set(r.item, c)
+    }
+  }
+  // Listings with a corrected label that made it into the data (have a photo).
+  const fixedItems = new Set<string>()
+
   const rows: Row[] = []
   let embedded = 0
   for (const it of items) {
-    const k = cats.indexOf(it.category)
+    const label = fixes.get(it.id) ?? it.category
+    const k = cats.indexOf(label)
     if (k < 0) continue
     for (const img of it.images) {
       if (!/^https:\/\//.test(img.url)) continue
       let e = cache[img.url]
-      if (!e) {
+      let ef = cache[`flip:${img.url}`]
+      if (!e || !ef) {
         try {
           const res = await fetch(img.url)
           if (!res.ok) continue
-          const out = await embedPhoto(Buffer.from(await res.arrayBuffer()))
-          if (!out) throw new Error("Model files missing: run npm run models")
+          const buf = Buffer.from(await res.arrayBuffer())
+          const out = e ?? (await embedPhoto(buf))
+          const outF = ef ?? (await embedPhotoFlipped(buf))
+          if (!out || !outF) throw new Error("Model files missing: run npm run models")
           e = cache[img.url] = out
+          ef = cache[`flip:${img.url}`] = outF
           if (++embedded % 20 === 0) console.log(`  embedded ${embedded} new photos ...`)
         } catch (err) {
           if (err instanceof Error && err.message.startsWith("Model files")) throw err
           continue
         }
       }
-      rows.push({ item: it.id, cat: k, e })
+      rows.push({ item: it.id, cat: k, e, ef, url: img.url })
+      if (label !== it.category) fixedItems.add(it.id)
     }
   }
+  const fixed = fixedItems.size
+  if (fixes.size > 0) console.log(`[retrain] ${fixed} listing categories corrected from ml-data/label-review.csv`)
   // ── Outside photos (--external): training only, never tested on ──
   const extRows: Row[] = []
   if (EXTERNAL) {
@@ -199,6 +240,83 @@ async function main() {
   const prev = Number(/([\d.]+)% top-1/.exec(current.about ?? "")?.[1] ?? 0) / 100
   console.log(`[retrain] cross-validated: ${(acc1 * 100).toFixed(1)}% top-1, ${(acc3 * 100).toFixed(1)}% top-3 (current model: ${(prev * 100).toFixed(1)}% top-1)`)
 
+  // ── Per listing: what identify answers for a whole listing ──
+  // Its photos in order; the first is the one the app sends first.
+  const listingTests: { m: Fold["m"]; photos: Row[] }[] = []
+  for (const { m, test } of folds) {
+    const by = new Map<string, Row[]>()
+    for (const r of test) by.set(r.item, [...(by.get(r.item) ?? []), r])
+    for (const photos of by.values()) listingTests.push({ m, photos })
+  }
+  type Read = { multi: boolean; flip: boolean; name: string }
+  const READS: Read[] = [
+    { multi: false, flip: false, name: "first photo" },
+    { multi: false, flip: true, name: "first photo and its mirror" },
+    { multi: true, flip: false, name: "up to 3 photos, averaged" },
+    { multi: true, flip: true, name: "up to 3 photos and their mirrors, averaged" },
+  ]
+  const readListing = (m: Fold["m"], photos: Row[], o: Read) => {
+    const ps: number[][] = []
+    for (const v of o.multi ? photos.slice(0, 3) : photos.slice(0, 1)) {
+      ps.push(predictWith(m, zs, w, v.e))
+      if (o.flip && v.ef) ps.push(predictWith(m, zs, w, v.ef))
+    }
+    return meanProbs(ps)
+  }
+  const scoreReads = READS.map((o) => {
+    let t1 = 0, t3 = 0
+    for (const { m, photos } of listingTests) {
+      const order = readListing(m, photos, o).map((x, k) => [x, k]).sort((a, b) => b[0] - a[0]).map(([, k]) => k)
+      if (order[0] === photos[0].cat) t1++
+      if (order.slice(0, 3).includes(photos[0].cat)) t3++
+    }
+    console.log(`  per listing, ${o.name}: ${((t1 / listingTests.length) * 100).toFixed(1)}% top-1, ${((t3 / listingTests.length) * 100).toFixed(1)}% top-3`)
+    return { o, t1, t3 }
+  })
+  // The simplest read wins a tie: it is the cheapest to run.
+  const bestRead = scoreReads.reduce((a, b) => (b.t1 > a.t1 ? b : a))
+  const L = listingTests.length
+  const lacc1 = bestRead.t1 / L, lacc3 = bestRead.t3 / L
+  console.log(`[retrain] per listing, ${bestRead.o.name}: ${(lacc1 * 100).toFixed(1)}% top-1, ${(lacc3 * 100).toFixed(1)}% top-3`)
+
+  // ── With Claude as the backup when the model is unsure (--claude-fallback) ──
+  let fallbackRows: string[] = []
+  if (CLAUDE_FALLBACK) {
+    if (!describeEnabled()) {
+      console.log("[retrain] --claude-fallback needs ANTHROPIC_API_KEY (and AI_IDENTIFY_DESCRIBE not off); skipped")
+    } else {
+      const answers: Record<string, { category: string; clear: boolean }> = existsSync(CLAUDE_ANSWERS) ? JSON.parse(readFileSync(CLAUDE_ANSWERS, "utf8")) : {}
+      const read = listingTests.map(({ m, photos }) => {
+        const p = readListing(m, photos, bestRead.o)
+        const order = p.map((x, k) => [x, k]).sort((a, b) => b[0] - a[0])
+        return { photos, conf: order[0][0], top: order[0][1], top3: order.slice(0, 3).map(([x, k]) => ({ category: cats[k], confidence: x })) }
+      })
+      const ask = read.filter((r) => r.conf < Math.max(...FALLBACK_LINES) && r.photos[0].url && !answers[r.photos[0].url!])
+      console.log(`[retrain] asking Claude about ${ask.length} unsure listings ...`)
+      for (const r of ask) {
+        try {
+          const res = await fetch(r.photos[0].url!)
+          if (!res.ok) continue
+          // The same call identify makes, with the same hint.
+          const d = await describeListingPhoto(Buffer.from(await res.arrayBuffer()), { category: cats[r.top], top3: r.top3, brand: null })
+          if (d) answers[r.photos[0].url!] = { category: d.claudeCategory, clear: d.clear }
+        } catch { /* counted as the model's answer */ }
+      }
+      writeFileSync(CLAUDE_ANSWERS, JSON.stringify(answers))
+      fallbackRows = FALLBACK_LINES.map((line) => {
+        let right = 0, sent = 0
+        for (const r of read) {
+          const a = r.conf < line ? answers[r.photos[0].url ?? ""] : undefined
+          const guess = a && a.clear ? cats.indexOf(a.category) : r.top
+          if (a && a.clear) sent++
+          if (guess === r.photos[0].cat) right++
+        }
+        console.log(`  with Claude under ${Math.round(line * 100)}%: ${((right / L) * 100).toFixed(1)}% top-1 (${sent} of ${L} listings decided by Claude)`)
+        return `| Under ${Math.round(line * 100)}%${line === FALLBACK_BELOW ? " (identify's default)" : ""} | **${((right / L) * 100).toFixed(1)}%** | ${sent} of ${L} (${((sent / L) * 100).toFixed(0)}%) |`
+      })
+    }
+  }
+
   // The report (1 Dec 2026): a file to open and show, committed with the model.
   const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(0)}%` : "-")
   const report = [
@@ -206,18 +324,35 @@ async function main() {
     ``,
     `Generated ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC by \`npm run retrain:category\`.`,
     ``,
-    `**How it was tested:** 5-fold cross-validation grouped by listing. Every listing's photos were guessed by a model that never saw that listing, through the same pipeline /api/ai/identify uses (${w} x classifier + ${(1 - w).toFixed(1)} x zero-shot prompts). Only Baylo listing photos are ever tested on.`,
+    `**How it was tested:** 5-fold cross-validation grouped by listing. Every listing's photos were guessed by a model that never saw that listing, through the same pipeline /api/ai/identify uses (${w} x classifier + ${+(1 - w).toFixed(2)} x zero-shot prompts). Only Baylo listing photos are ever tested on.`,
     ``,
     `| | Result |`,
     `|---|---|`,
-    `| Photos tested | ${rows.length} (from ${listings} listings) |`,
-    `| Right on the first guess | **${(acc1 * 100).toFixed(1)}%** |`,
-    `| Right category in the top 3 | **${(acc3 * 100).toFixed(1)}%** |`,
+    `| Listings tested | ${L} (${rows.length} photos) |`,
+    `| **Per listing**, right on the first guess | **${(lacc1 * 100).toFixed(1)}%** |`,
+    `| **Per listing**, right category in the top 3 (the app offers these three) | **${(lacc3 * 100).toFixed(1)}%** |`,
+    `| How a listing is read | ${bestRead.o.name} (best of: ${scoreReads.map((x) => `${x.o.name} ${((x.t1 / L) * 100).toFixed(1)}%`).join("; ")}) |`,
+    `| Per photo, right on the first guess | ${(acc1 * 100).toFixed(1)}% |`,
+    `| Per photo, right category in the top 3 | ${(acc3 * 100).toFixed(1)}% |`,
+    `| Labels corrected by a person | ${fixed > 0 ? `${fixed} listings (ml-data/label-review.csv: Claude flagged a disagreement, a person typed the right category)` : "none"} |`,
     `| Previous model, first guess | ${(prev * 100).toFixed(1)}% |`,
     `| Mix used | ${best.zs.name}, classifier weight ${w} |`,
     `| Outside photos in training | ${extUsed > 0 ? `${extUsed}, labelled by Claude Haiku 5.5, weight ${best.xw} (never in the test)` : extRows.length > 0 ? `${extRows.length} tried, left out: they did not help` : "none"} |`,
     ``,
-    `## By category`,
+    ...(fallbackRows.length > 0
+      ? [
+          `## With Claude as a backup (AI_IDENTIFY_CATEGORY_FALLBACK=on)`,
+          ``,
+          `The model answers; when its first guess is under the line, Claude Haiku 5.5 picks the category from the photo instead. Same held-out listings, same call identify makes.`,
+          ``,
+          `| Claude decides when the model is | Per listing, first guess right | Listings Claude decided |`,
+          `|---|---:|---:|`,
+          `| Never (the model alone) | ${(lacc1 * 100).toFixed(1)}% | 0 |`,
+          ...fallbackRows,
+          ``,
+        ]
+      : []),
+    `## By category (per photo)`,
     ``,
     `| Category | Photos | First guess right | In top 3 |`,
     `|---|---:|---:|---:|`,
@@ -248,7 +383,9 @@ async function main() {
     lr_intercept: final.intercept,
     zs_text: zs,
     photo_weight: w,
-    about: `Category classifier for /api/ai/identify (retrained ${date}): CLIP ViT-B/32 image embeddings -> ${w} x logistic regression trained on Baylo listing photos${extUsed > 0 ? ` (plus ${extUsed} outside product photos labelled by Claude, weight ${best.xw})` : ""} + ${1 - w} x zero-shot text prompts. Cross-validated on ${rows.length} photos from ${listings} listings through the production pipeline: ${(acc1 * 100).toFixed(1)}% top-1, ${(acc3 * 100).toFixed(1)}% top-3.`,
+    average_photos: bestRead.o.multi,
+    flip_average: bestRead.o.flip,
+    about: `Category classifier for /api/ai/identify (retrained ${date}): CLIP ViT-B/32 image embeddings -> ${w} x logistic regression trained on Baylo listing photos${extUsed > 0 ? ` (plus ${extUsed} outside product photos labelled by Claude, weight ${best.xw})` : ""} + ${+(1 - w).toFixed(2)} x zero-shot text prompts. Cross-validated on ${rows.length} photos from ${listings} listings through the production pipeline: ${(acc1 * 100).toFixed(1)}% top-1, ${(acc3 * 100).toFixed(1)}% top-3 per photo; per listing (${bestRead.o.name}) ${(lacc1 * 100).toFixed(1)}% top-1, ${(lacc3 * 100).toFixed(1)}% top-3.`,
   }))
   console.log("[retrain] wrote models/category-model.json. Restart dev to use it; commit the file to ship it.")
 }
