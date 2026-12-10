@@ -45,7 +45,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 import prisma from "../src/lib/prisma"
 import { embedPhoto, embedPhotoFlipped, meanProbs } from "../src/lib/item-classifier"
-import { describeEnabled, describeListingPhoto, FALLBACK_BELOW } from "../src/lib/item-describe"
+import { describeEnabled, describeListingPhoto, FALLBACK_BELOW, PROMPT_VERSION } from "../src/lib/item-describe"
 import { parseCsv, toCsv } from "./lib/csv"
 import { CATEGORY_PROMPTS } from "./lib/category-prompts"
 
@@ -57,7 +57,9 @@ const PER_CAT = Number(process.argv[process.argv.indexOf("--external-per-cat") +
 const EXTERNAL_LABELS = resolve(__dirname, "../ml-data/external-labels.json")
 const LABEL_REVIEW = resolve(__dirname, "../ml-data/label-review.csv")
 const CLAUDE_FALLBACK = process.argv.includes("--claude-fallback")
-const CLAUDE_ANSWERS = resolve(__dirname, "../ml-data/claude-categories.json")
+// One file per version of identify's instructions to Claude: a change to
+// them is measured with fresh answers, and older answers stay on disk.
+const CLAUDE_ANSWERS = resolve(__dirname, `../ml-data/claude-categories-${PROMPT_VERSION}.json`)
 const MISSES_CSV = resolve(__dirname, "../ml-data/misses.csv")
 // 1 = whenever Claude is sure (identify calls Claude for every photo anyway,
 // for the title and description, so a higher line costs nothing extra).

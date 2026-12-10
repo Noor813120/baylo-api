@@ -29,7 +29,10 @@ server.listen(0, async () => {
   const port = (server.address() as any).port
   process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${port}`
   process.env.ANTHROPIC_API_KEY = "test-dummy"
-  const { describeListingPhoto, chooseCategory, TITLE_MAX } = await import("@/lib/item-describe")
+  const { describeListingPhoto, chooseCategory, TITLE_MAX, CATEGORIES, CATEGORY_GUIDE, PROMPT_VERSION } = await import("@/lib/item-describe")
+  const guided = CATEGORY_GUIDE.map((g) => g.split(":")[0])
+  ok(guided.length === CATEGORIES.length && CATEGORIES.every((c) => guided.filter((x) => x === c).length === 1), "category guide: one line for each of the 19 categories")
+  ok(/^[0-9a-f]{8}$/.test(PROMPT_VERSION), "prompt version is an 8-character hash")
   const img = await sharp({ create: { width: 2000, height: 1500, channels: 3, background: "#3366cc" } }).jpeg().toBuffer()
   const model = { category: "SPORTS", confidence: 0.3, top3: [{ category: "SPORTS", confidence: 0.3 }, { category: "OTHER", confidence: 0.25 }, { category: "TOYS", confidence: 0.1 }], brand: null }
   const d = await describeListingPhoto(img, model)
