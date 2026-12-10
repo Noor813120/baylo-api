@@ -79,7 +79,7 @@ function photosUnder(dir: string): string[] {
 
 async function main() {
   if (!DIR || !existsSync(DIR)) {
-    console.error("Give the folder of photos: --dir <folder>")
+    console.error(DIR ? `Folder not found: ${resolve(DIR)}. Put the photos there first, or give the folder they are in.` : "Give the folder of photos: --dir <folder>")
     process.exitCode = 1
     return
   }
