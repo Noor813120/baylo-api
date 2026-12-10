@@ -14,13 +14,13 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import sharp from "sharp"
 
-type IdType = "NATIONAL_ID" | "DRIVERS_LICENCE" | "PASSPORT" | "UMID" | "PHILHEALTH" | "POSTAL_ID" | "VOTERS_ID"
+export type IdType = "NATIONAL_ID" | "DRIVERS_LICENCE" | "PASSPORT" | "UMID" | "PHILHEALTH" | "POSTAL_ID" | "VOTERS_ID"
 
-interface Person { last: string; given: string; dob: string /* YYYY-MM-DD */ }
+export interface Person { last: string; given: string; dob: string /* YYYY-MM-DD */ }
 interface Card { type: IdType; number: string; lines: (p: Person) => string[] }
 
-const JUAN: Person = { last: "DELA CRUZ", given: "JUAN", dob: "1995-01-15" }
-const MARIA: Person = { last: "SANTOS", given: "MARIA", dob: "1998-06-14" }
+export const JUAN: Person = { last: "DELA CRUZ", given: "JUAN", dob: "1995-01-15" }
+export const MARIA: Person = { last: "SANTOS", given: "MARIA", dob: "1998-06-14" }
 
 const MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
 const long = (ymd: string) => { const [y, m, d] = ymd.split("-"); return `${MONTHS[+m - 1]} ${+d}, ${y}` }
@@ -39,7 +39,7 @@ function mrz(p: Person, number: string, expiry: string): string[] {
   return [name, line2]
 }
 
-const CARDS: Card[] = [
+export const CARDS: Card[] = [
   { type: "NATIONAL_ID", number: "4821-7730-1956-2084", lines: (p) => [
     "REPUBLIKA NG PILIPINAS", "Republic of the Philippines", "PAMBANSANG PAGKAKAKILANLAN", "Philippine Identification Card",
     "4821-7730-1956-2084",
@@ -96,6 +96,20 @@ ${text}
 </svg>`
 }
 
+/**
+ * One card as PNG bytes, for a harness that sends it straight to the route
+ * (scripts/verify-id-identity-rules.ts). `number` replaces the card's printed
+ * number, so two cards can differ by one digit; `withoutNumber` leaves the
+ * number line off, a card on which no number can be read.
+ */
+export async function renderCard(type: IdType, person: Person, opts: { number?: string; withoutNumber?: boolean } = {}): Promise<Buffer> {
+  const card = CARDS.find((c) => c.type === type)!
+  let lines = card.lines(person)
+  if (opts.withoutNumber) lines = lines.filter((l) => !l.includes(card.number))
+  else if (opts.number) lines = lines.map((l) => l.split(card.number).join(opts.number!))
+  return sharp(Buffer.from(svg(lines))).png().toBuffer()
+}
+
 async function main() {
   const out = process.argv[2]
   if (!out) throw new Error("Usage: make-test-id-cards.ts <output folder>")
@@ -129,4 +143,5 @@ async function main() {
   writeFileSync(path.join(out, "cases.json"), JSON.stringify(cases, null, 2))
   console.log(`Wrote ${cases.length} test cards and cases.json to ${out}`)
 }
-main().catch((e) => { console.error(e); process.exit(1) })
+// Only when run directly, not when a harness imports renderCard().
+if (process.argv[1] && /make-test-id-cards/.test(process.argv[1])) main().catch((e) => { console.error(e); process.exit(1) })
