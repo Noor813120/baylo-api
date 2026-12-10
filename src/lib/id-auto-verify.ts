@@ -9,7 +9,7 @@
  * back in the admin queue as before (the switch-off if the check misbehaves).
  */
 
-import { MIN_SHARPNESS, autoCheckId, type AutoCheckResult, type IdTypeDb } from "@/lib/id-auto-check"
+import { MIN_SHARPNESS, autoCheckId, extractIdNumber, type AutoCheckResult, type IdTypeDb } from "@/lib/id-auto-check"
 import { measureSharpness, readIdText, resetOcrWorker } from "@/lib/id-ocr"
 
 /** The whole read must finish in this long; the route's maxDuration (60 s) is set above it. */
@@ -27,25 +27,36 @@ export function autoCheckEnabled(): boolean {
 
 export async function runIdAutoCheck(
   image: Buffer,
-  ctx: { selectedType: IdTypeDb; typedNumber: string; accountName: string; accountDob: Date | null; today?: Date },
-): Promise<{ ok: true; result: AutoCheckResult; ms: number } | { ok: false; error: string }> {
+  /**
+   * `typedNumber` null: the person did not type one (10 Dec 2026), so it is
+   * read off the photo with extractIdNumber() on every read below, and
+   * `readNumber` in the answer is what the decision was made against (null
+   * when no number could be read with confidence).
+   */
+  ctx: { selectedType: IdTypeDb; typedNumber: string | null; accountName: string; accountDob: Date | null; today?: Date },
+): Promise<{ ok: true; result: AutoCheckResult; ms: number; readNumber: string | null } | { ok: false; error: string }> {
   const t0 = Date.now()
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => reject(new Error(`ID check took longer than ${TIME_LIMIT_MS} ms`)), TIME_LIMIT_MS)
     })
-    const decide = (text: string, ocrConfidence: number, sharpness: number) =>
-      autoCheckId({
+    // The number the latest decision was made against, when read off the photo.
+    let readNumber: string | null = null
+    const decide = (text: string, ocrConfidence: number, sharpness: number) => {
+      if (ctx.typedNumber === null) readNumber = extractIdNumber(text, ctx.selectedType, ctx.today)
+      return autoCheckId({
         text,
         ocrConfidence,
         sharpness,
         selectedType: ctx.selectedType,
-        typedNumber: ctx.typedNumber,
+        typedNumber: ctx.typedNumber ?? readNumber ?? "",
+        numberFromPhoto: ctx.typedNumber === null,
         accountName: ctx.accountName,
         accountDob: ctx.accountDob,
         today: ctx.today,
       })
+    }
     const work = async () => {
       const [sharpness, first] = await Promise.all([measureSharpness(image), readIdText(image)])
       let ocr = first
@@ -87,7 +98,7 @@ export async function runIdAutoCheck(
       return result
     }
     const result = await Promise.race([work(), timeout])
-    return { ok: true, result, ms: Date.now() - t0 }
+    return { ok: true, result, ms: Date.now() - t0, readNumber }
   } catch (err) {
     const error = err instanceof Error ? err.message : "unknown error"
     console.error("[id-auto-check] failed; the submission goes to an admin:", error)

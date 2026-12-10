@@ -78,6 +78,9 @@ export async function GET() {
     ...publicIdVerification(state),
     idTypes: ID_TYPES.map((t) => ({ value: t, label: ID_TYPE_LABEL[t] })),
     rejectionReasons: REJECTION_REASONS.map((r) => ({ value: r, label: REJECTION_LABEL[r] })),
+    // The number can be left out and is read off the photo (10 Dec 2026).
+    // False while the automatic check is off: then it must be typed.
+    numberFromPhoto: autoCheckEnabled() && !devAutoApprove(),
     limits: {
       maxAttempts: MAX_ID_SUBMISSIONS,
       maxImageBytes: MAX_IMAGE_BYTES,
@@ -103,6 +106,8 @@ export async function GET() {
  *   403  three attempts used                      (the lifetime cap)
  *   400  bad idType / ID number / missing file / too large / not an image
  *   409  that ID number is live on another account (the uniqueness rule)
+ *        (a number READ OFF THE PHOTO is checked after the read, below, and
+ *        a photo whose number cannot be read is a 400 ID_NUMBER_UNREADABLE)
  *   ---- only now is anything uploaded ----
  *   409  lost the race for the ID number          (the unique index)
  *   409  name or date of birth changed during the check (the row is undone)
@@ -170,12 +175,23 @@ export async function POST(req: NextRequest) {
   }
   const idType = idTypeRaw as IdTypeWire
 
-  const idNumberRaw = String(form.get("idNumber") ?? "")
-  const normalised = normaliseIdNumber(idNumberRaw)
-  if (normalised.length < MIN_ID_NUMBER_LENGTH || normalised.length > MAX_ID_NUMBER_LENGTH) {
-    return invalid(
-      `Enter the number printed on the ID — between ${MIN_ID_NUMBER_LENGTH} and ${MAX_ID_NUMBER_LENGTH} letters and digits.`,
-    )
+  // The number is OPTIONAL when the automatic check runs (10 Dec 2026): left
+  // out, it is read off the photo (extractIdNumber in @/lib/id-auto-check)
+  // and everything below runs on that. A typed number still works exactly as
+  // before, which is also what an app built before this change sends.
+  const devApprove = devAutoApprove()
+  const typedRaw = String(form.get("idNumber") ?? "").trim()
+  const typed = typedRaw.length > 0
+  if (!typed && (devApprove || !autoCheckEnabled())) {
+    return invalid("Type the number printed on the ID.", { rule: "ID_NUMBER_REQUIRED" })
+  }
+  if (typed) {
+    const normalised = normaliseIdNumber(typedRaw)
+    if (normalised.length < MIN_ID_NUMBER_LENGTH || normalised.length > MAX_ID_NUMBER_LENGTH) {
+      return invalid(
+        `Enter the number printed on the ID — between ${MIN_ID_NUMBER_LENGTH} and ${MAX_ID_NUMBER_LENGTH} letters and digits.`,
+      )
+    }
   }
 
   const file = form.get("file")
@@ -196,26 +212,32 @@ export async function POST(req: NextRequest) {
 
   // ── The uniqueness rule, checked before anything is uploaded ───────────────
   //
-  // THE PLAINTEXT NUMBER STOPS HERE. It exists in the request body and in this
-  // variable, and from this line on only the digest travels: not into the row,
-  // not into the response, not into a log line.
-  const idNumberHash = hashIdNumber(idNumberRaw)
-
-  const claimed = await prisma.idVerification.findUnique({
-    where: { claimKey: idNumberHash },
-    select: { userId: true, status: true },
-  })
-  if (claimed) {
-    // Deliberately the SAME message whether the live claim belongs to a
-    // stranger or to this user's own earlier row. Saying "that ID is already
-    // registered to another account" would turn this endpoint into an oracle
-    // that answers "is this ID number on Baylo?" for any number somebody cares
-    // to type — which is exactly the lookup a person holding a stolen wallet
-    // would want.
-    return conflict(
+  // THE PLAINTEXT NUMBER STOPS HERE. It exists in the request body (or, read
+  // off the photo, in memory) and in these variables, and from here on only
+  // the digest travels: not into the row, not into the response, not into a
+  // log line.
+  //
+  // Deliberately the SAME message whether the live claim belongs to a
+  // stranger or to this user's own earlier row. Saying "that ID is already
+  // registered to another account" would turn this endpoint into an oracle
+  // that answers "is this ID number on Baylo?" for any number somebody cares
+  // to type — which is exactly the lookup a person holding a stolen wallet
+  // would want.
+  const alreadyRegistered = () =>
+    conflict(
       "That ID number is already registered. Each government ID can verify one account.",
       { rule: "ID_ALREADY_REGISTERED" },
     )
+
+  // A typed number is checked here, before the photo is read. A number read
+  // off the photo is checked once it has been read, below; nothing is
+  // uploaded before either check.
+  if (typed) {
+    const claimed = await prisma.idVerification.findUnique({
+      where: { claimKey: hashIdNumber(typedRaw) },
+      select: { id: true },
+    })
+    if (claimed) return alreadyRegistered()
   }
 
   // ── The automatic check (29 Nov 2026) ──────────────────────────────────────
@@ -234,7 +256,6 @@ export async function POST(req: NextRequest) {
 
   const attemptCount = state.attemptsUsed + 1
   const lastAttempt = attemptCount >= MAX_ID_SUBMISSIONS
-  const devApprove = devAutoApprove()
 
   // The name and date of birth this submission is judged against. Read once,
   // and compared again once the row exists (below).
@@ -242,29 +263,56 @@ export async function POST(req: NextRequest) {
 
   let auto: AutoCheckResult | null = null
   let autoError: string | null = null
+  let readNumber: string | null = null
   if (!devApprove && autoCheckEnabled()) {
     const run = await runIdAutoCheck(sanitized.buffer, {
       selectedType: toDbIdType(idType),
-      typedNumber: idNumberRaw,
+      typedNumber: typed ? typedRaw : null,
       accountName: account?.name ?? "",
       accountDob: account?.dateOfBirth ?? null,
     })
-    if (run.ok) auto = run.result
-    else autoError = run.error
+    if (run.ok) {
+      auto = run.result
+      readNumber = run.readNumber
+    } else autoError = run.error
   }
+
+  // ── The number read off the photo (10 Dec 2026) ────────────────────────────
+  //
+  // None read with confidence (or the check could not run): ask for a retake
+  // or the typed number. No row is written, so no attempt is spent, and the
+  // photo was never uploaded. A misread here would become the claimKey, so it
+  // is checked against every live claim one character away as well as the
+  // exact one: the same card read once as ...3456 and once as ...3458 must
+  // not verify two accounts.
+  let idNumberRaw = typedRaw
+  if (!typed) {
+    const n = readNumber ? normaliseIdNumber(readNumber) : ""
+    if (n.length < MIN_ID_NUMBER_LENGTH || n.length > MAX_ID_NUMBER_LENGTH) {
+      return invalid(
+        "We could not read the ID number on the photo. Retake it flat and in good light with the number sharp, or type the number instead.",
+        { rule: "ID_NUMBER_UNREADABLE" },
+      )
+    }
+    idNumberRaw = n
+    const claimed = await prisma.idVerification.findFirst({
+      where: { claimKey: { in: [hashIdNumber(n), ...nearIdNumberHashes(n)] } },
+      select: { id: true },
+    })
+    if (claimed) return alreadyRegistered()
+  }
+  const idNumberHash = hashIdNumber(idNumberRaw)
 
   // A number accepted with one character read differently could be a card
   // already registered with one digit typed wrong (see nearIdNumberHashes).
-  if (auto?.decision === "APPROVED" && (auto.detail.numberEdits ?? 0) > 0) {
+  // (A number read off the photo had this check just above.)
+  if (typed && auto?.decision === "APPROVED" && (auto.detail.numberEdits ?? 0) > 0) {
     const near = await prisma.idVerification.findFirst({
       where: { claimKey: { in: nearIdNumberHashes(idNumberRaw) } },
       select: { id: true },
     })
     if (near) {
-      return conflict(
-        "That ID number is already registered. Each government ID can verify one account.",
-        { rule: "ID_ALREADY_REGISTERED" },
-      )
+      return alreadyRegistered()
     }
   }
 

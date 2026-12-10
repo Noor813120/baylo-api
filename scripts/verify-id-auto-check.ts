@@ -2,7 +2,7 @@
 // two-digit years, two-column date rows, and the softer refusals.
 //   npx tsx --tsconfig tsconfig.json scripts/verify-id-auto-check.ts
 import assert from "node:assert/strict"
-import { autoCheckId, findDates, isIdHeaderWord, nameHasIdHeaderWord, readMrz } from "../src/lib/id-auto-check"
+import { autoCheckId, extractIdNumber, findDates, isIdHeaderWord, nameHasIdHeaderWord, readMrz } from "../src/lib/id-auto-check"
 import { personNameSchema } from "../src/lib/validation"
 
 let n = 0
@@ -114,5 +114,44 @@ ok("header words are refused as an account name", () => {
   assert.equal(personNameSchema.safeParse("juan REPUBLIKA").success, false)
   assert.equal(personNameSchema.safeParse("Juan Dela Cruz").success, true)
   assert.equal(personNameSchema.safeParse("Maria Ng").success, true)
+})
+
+// ── 10 Dec 2026: the ID number read off the photo ───────────────────────────
+ok("each layout is read, with dashes, spaces or none", () => {
+  assert.equal(extractIdNumber("PCN 1234-5678-9012-3456", "NATIONAL_ID"), "1234567890123456")
+  assert.equal(extractIdNumber("PCN 1234 5678 9012 3456", "NATIONAL_ID"), "1234567890123456")
+  assert.equal(extractIdNumber("License No. N01-12-345678 Expiration", "DRIVERS_LICENCE"), "N0112345678")
+  assert.equal(extractIdNumber("CRN-0111-1234567-8", "UMID"), "011112345678")
+  assert.equal(extractIdNumber("PIN 12-345678901-2 MEMBER", "PHILHEALTH"), "123456789012")
+  assert.equal(extractIdNumber("Passport No./Blg. ng Pasaporte P1234567A", "PASSPORT"), "P1234567A")
+  assert.equal(extractIdNumber("PRN 100141234567P", "POSTAL_ID"), "100141234567P")
+  assert.equal(extractIdNumber("VIN: 7603-0012A-B1234ABC10000-0", "VOTERS_ID"), "76030012AB1234ABC100000")
+})
+ok("OCR's letter-for-digit misreads are put right", () => {
+  assert.equal(extractIdNumber("1234-5678-9O12-3456", "NATIONAL_ID"), "1234567890123456")
+  assert.equal(extractIdNumber("License No. NO1-12-34S678", "DRIVERS_LICENCE"), "N0112345678")
+})
+ok("a passport's code line wins when its check digit holds", () => {
+  assert.equal(extractIdNumber("P1284567A\nP<PHLDELA<CRUZ<<JUAN<<<<<<<<<<<<<<<<<<<<<<<<\nP1234567A1PHL9501153M3203019<<<<<<<<<<<<<<04", "PASSPORT", today), "P1234567A")
+})
+ok("no number, two different numbers, or another type's layout: no answer", () => {
+  assert.equal(extractIdNumber("REPUBLIKA NG PILIPINAS Last Name SANTOS", "NATIONAL_ID"), null)
+  assert.equal(extractIdNumber("1234-5678-9012-3456 1234-5678-9012-3458", "NATIONAL_ID"), null)
+  assert.equal(extractIdNumber("PIN 12-345678901-2", "NATIONAL_ID"), null)
+  // Words that happen to fit the shape are not a number.
+  assert.equal(extractIdNumber("SOLD-BILL-DOLL-GOLD", "NATIONAL_ID"), null)
+})
+ok("own card, number read off the photo: approved", () => {
+  const text = nationalId("JANUARY 15, 1995")
+  const read = extractIdNumber(text, "NATIONAL_ID")
+  assert.equal(read, "1234567890123456")
+  const r = autoCheckId({ ...nid, typedNumber: read!, numberFromPhoto: true, text })
+  assert.equal(r.decision, "APPROVED", JSON.stringify(r.checks))
+  assert.equal(r.detail.numberSource, "photo")
+})
+ok("a stranger's card is still refused on name when the number came off the photo", () => {
+  const text = nationalId("JANUARY 15, 1995", "Apelyido/Last Name SANTOS Mga Pangalan/Given Names PEDRO")
+  const r = autoCheckId({ ...nid, typedNumber: extractIdNumber(text, "NATIONAL_ID")!, numberFromPhoto: true, text })
+  assert.equal(r.reason, "NAME_MISMATCH")
 })
 console.log(`verify-id-auto-check: all ${n} checks passed`)
