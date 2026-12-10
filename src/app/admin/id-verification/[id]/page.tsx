@@ -78,6 +78,7 @@ const CHECK_LABEL: Record<string, string> = {
   name: "Name on card",
   age: "Age 18+",
   expiry: "Not expired",
+  dob: "Birth date matches account",
 }
 const RESULT_COLOR: Record<string, string> = { pass: "var(--adm-good)", fail: "var(--adm-warn)", unknown: "var(--adm-text-muted)", "n/a": "var(--adm-text-muted)" }
 

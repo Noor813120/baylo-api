@@ -2,6 +2,7 @@ import { z } from "zod"
 import { NextResponse } from "next/server"
 import { MAX_ITEM_HUBS } from "@/lib/safe-zones"
 import { MAX_AGE, MIN_AGE, isAdult, parseDateOfBirth } from "@/lib/age"
+import { nameHasIdHeaderWord } from "@/lib/id-auto-check"
 
 /**
  * Request body schemas.
@@ -157,8 +158,24 @@ export const dateOfBirthSchema = z
     `Enter a real date of birth as YYYY-MM-DD, no earlier than ${MAX_AGE} years ago`,
   )
 
+/**
+ * A person's account name (10 Dec 2026): the usual trimmed, capped text, and
+ * no word from an ID's printed heading ("Republic", "Pilipinas", the national
+ * ID's field labels; the list and why are on ID_HEADER_WORDS in
+ * @/lib/id-auto-check). Those words are on every card, so a name made of them
+ * "matched" whoever's ID was sent. Case-insensitive and fuzzy at the same
+ * similarity the ID name check uses, so "republik" is refused too.
+ *
+ * Personal accounts only: a shop's name ("Republic Hardware") is a business
+ * name, is not checked against a personal ID, and has its own schema.
+ */
+export const personNameSchema = text(MAX_NAME).refine(
+  (value) => !nameHasIdHeaderWord(value),
+  'Use your name as it is printed on your ID. Words from an ID\'s heading, like "Republic" or "Pilipinas", cannot be part of an account name.',
+)
+
 export const registerSchema = z.object({
-  name: text(MAX_NAME),
+  name: personNameSchema,
   email: emailSchema,
   password: passwordSchema,
   dateOfBirth: dateOfBirthSchema,
@@ -574,7 +591,7 @@ export const followActionSchema = z.object({ action: z.enum(["accept", "decline"
 // ── User ─────────────────────────────────────────────────────────────────────
 
 export const updateUserSchema = z.object({
-  name: text(MAX_NAME).optional(),
+  name: personNameSchema.optional(),
   bio: z.string().trim().max(MAX_BIO).optional(),
   location: z.string().trim().max(MAX_LOCATION).optional(),
   avatar: z.string().trim().max(MAX_URL).optional(),

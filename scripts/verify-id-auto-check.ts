@@ -2,7 +2,8 @@
 // two-digit years, two-column date rows, and the softer refusals.
 //   npx tsx --tsconfig tsconfig.json scripts/verify-id-auto-check.ts
 import assert from "node:assert/strict"
-import { autoCheckId, findDates, readMrz } from "../src/lib/id-auto-check"
+import { autoCheckId, findDates, isIdHeaderWord, nameHasIdHeaderWord, readMrz } from "../src/lib/id-auto-check"
+import { personNameSchema } from "../src/lib/validation"
 
 let n = 0
 const ok = (name: string, fn: () => void) => { fn(); n++; console.log("ok", name) }
@@ -53,5 +54,65 @@ ok("a stranger's card still fails on name", () => {
   const r = autoCheckId({ ...base, selectedType: "NATIONAL_ID", typedNumber: "1234-5678-9012-3456",
     text: "REPUBLIKA NG PILIPINAS PAMBANSANG PAGKAKAKILANLAN Philippine Identification Card 1234-5678-9012-3456 Apelyido/Last Name SANTOS Mga Pangalan/Given Names PEDRO Petsa ng Kapanganakan/Date of Birth JANUARY 15, 1995" })
   assert.equal(r.reason, "NAME_MISMATCH")
+})
+
+// ── 10 Dec 2026: the card's birth date must be the account's ────────────────
+const nationalId = (dob: string, name = "Apelyido/Last Name DELA CRUZ Mga Pangalan/Given Names JUAN") =>
+  `REPUBLIKA NG PILIPINAS PAMBANSANG PAGKAKAKILANLAN Philippine Identification Card 1234-5678-9012-3456 ${name} Petsa ng Kapanganakan/Date of Birth ${dob}`
+const nid = { ...base, selectedType: "NATIONAL_ID" as const, typedNumber: "1234-5678-9012-3456" }
+
+ok("own card, same birth date: approved, dob passes", () => {
+  const r = autoCheckId({ ...nid, text: nationalId("JANUARY 15, 1995") })
+  assert.equal(r.decision, "APPROVED", JSON.stringify(r.checks))
+  assert.equal(r.checks.dob, "pass")
+  assert.equal(r.detail.dobMatchesAccount, true)
+})
+ok("right name, different birth date, clean read: refused", () => {
+  const r = autoCheckId({ ...nid, accountDob: new Date("1990-02-02T00:00:00Z"), text: nationalId("JANUARY 15, 1995") })
+  assert.equal(r.decision, "REJECTED")
+  assert.equal(r.reason, "NAME_MISMATCH")
+  assert.equal(r.checks.dob, "fail")
+  assert.equal(r.detail.dobMatchesAccount, false)
+})
+ok("different birth date on a code line: refused", () => {
+  const r = autoCheckId({ ...base, accountDob: new Date("1990-02-02T00:00:00Z"),
+    text: passport("P<PHLDELA<CRUZ<<JUAN<<<<<<<<<<<<<<<<<<<<<<<<\nP1234567A1PHL9501153M3203019<<<<<<<<<<<<<<04") })
+  assert.equal(r.checks.dob, "fail", JSON.stringify(r.checks))
+  assert.notEqual(r.decision, "APPROVED")
+})
+ok("different birth date on a shaky read: a retake, never approved", () => {
+  const r = autoCheckId({ ...nid, ocrConfidence: 72, accountDob: new Date("1990-02-02T00:00:00Z"), text: nationalId("JANUARY 15, 1995") })
+  assert.equal(r.checks.dob, "unknown")
+  assert.equal(r.reason, "BLURRY_PHOTO")
+})
+ok("account's birth date only as the issue date: not a match", () => {
+  const r = autoCheckId({ ...base, accountDob: new Date("2000-03-02T00:00:00Z"),
+    text: passport("Petsa ng Kapanganakan/Date of birth\n15 ENE/JAN 1995\nDate of issue    Date of expiry\n02 MAR/MAR 2000   01 MAR/MAR 2032") })
+  assert.notEqual(r.decision, "APPROVED", JSON.stringify(r.checks))
+})
+ok("no date of birth on the account: never approved", () => {
+  const r = autoCheckId({ ...nid, accountDob: null, text: nationalId("JANUARY 15, 1995") })
+  assert.equal(r.checks.dob, "unknown")
+  assert.notEqual(r.decision, "APPROVED")
+})
+
+// ── 10 Dec 2026: ID header words in account names ───────────────────────────
+ok("header words are recognised, case and small misspellings included", () => {
+  for (const w of ["Republic", "REPUBLIKA", "pilipinas", "Philippines", "Philippine", "Republik", "Pilipnas", "Apelyido", "Pangalan"]) assert.ok(isIdHeaderWord(w), w)
+  for (const w of ["Juan", "Dela", "Cruz", "Ng", "Pangilinan", "Felipe", "Philip", "Santos", "Reyes", "Pia"]) assert.ok(!isIdHeaderWord(w), w)
+  assert.ok(nameHasIdHeaderWord("Republic-Pilipinas"))
+  assert.ok(!nameHasIdHeaderWord("Maria Clara Ng-Pangilinan"))
+})
+ok("an account named with header words does not pass the name check on anybody's card", () => {
+  const r = autoCheckId({ ...nid, accountName: "Republic Pilipinas",
+    text: nationalId("JANUARY 15, 1995", "Apelyido/Last Name SANTOS Mga Pangalan/Given Names PEDRO") })
+  assert.notEqual(r.checks.name, "pass")
+  assert.notEqual(r.decision, "APPROVED")
+})
+ok("header words are refused as an account name", () => {
+  assert.equal(personNameSchema.safeParse("Republic Pilipinas").success, false)
+  assert.equal(personNameSchema.safeParse("juan REPUBLIKA").success, false)
+  assert.equal(personNameSchema.safeParse("Juan Dela Cruz").success, true)
+  assert.equal(personNameSchema.safeParse("Maria Ng").success, true)
 })
 console.log(`verify-id-auto-check: all ${n} checks passed`)

@@ -105,6 +105,7 @@ export async function GET() {
  *   409  that ID number is live on another account (the uniqueness rule)
  *   ---- only now is anything uploaded ----
  *   409  lost the race for the ID number          (the unique index)
+ *   409  name or date of birth changed during the check (the row is undone)
  *
  * The last one is the same refusal as the seventh, reached a different way. The
  * pre-check is a courtesy that gives a good error without an upload; the unique
@@ -235,10 +236,13 @@ export async function POST(req: NextRequest) {
   const lastAttempt = attemptCount >= MAX_ID_SUBMISSIONS
   const devApprove = devAutoApprove()
 
+  // The name and date of birth this submission is judged against. Read once,
+  // and compared again once the row exists (below).
+  const account = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, dateOfBirth: true } })
+
   let auto: AutoCheckResult | null = null
   let autoError: string | null = null
   if (!devApprove && autoCheckEnabled()) {
-    const account = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, dateOfBirth: true } })
     const run = await runIdAutoCheck(sanitized.buffer, {
       selectedType: toDbIdType(idType),
       typedNumber: idNumberRaw,
@@ -333,6 +337,29 @@ export async function POST(req: NextRequest) {
     throw err
   }
 
+  // ── The identity lock, against a race (10 Dec 2026) ────────────────────────
+  //
+  // Once this row exists, PATCH /api/user refuses a new name (and the date of
+  // birth is write-once), so the identity the card was checked against stays
+  // the account's. But the OCR above takes seconds, and a rename sent in that
+  // window found no row to be locked by: "rename to the card's holder, submit,
+  // rename back" would have worked. So the account is read again now that the
+  // row is committed; a rename that landed in between undoes the submission
+  // (no attempt is spent), and any later rename is refused by the lock.
+  const after = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, dateOfBirth: true } })
+  if (
+    !after || !account ||
+    after.name !== account.name ||
+    (after.dateOfBirth?.getTime() ?? null) !== (account.dateOfBirth?.getTime() ?? null)
+  ) {
+    await prisma.idVerification.delete({ where: { id: created.id } }).catch(() => undefined)
+    if (image) await destroyIdImage(image.publicId)
+    return conflict(
+      "Your name or date of birth changed while your ID was being checked. Nothing was used up; send it again.",
+      { rule: "ID_IDENTITY_CHANGED" },
+    )
+  }
+
   if (decided) {
     // The same trail an admin's decision leaves: an audit row and a
     // notification, in one transaction. The audit's actor is the submitter
@@ -368,11 +395,11 @@ export async function POST(req: NextRequest) {
     })
   }
 
-  const after = await loadIdVerificationState(userId)
+  const stateAfter = await loadIdVerificationState(userId)
   return ok(
     {
       submissionId: created.id,
-      ...publicIdVerification(after),
+      ...publicIdVerification(stateAfter),
     },
     {
       autoApproved: status === "APPROVED",

@@ -69,7 +69,38 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Nothing to update" }, { status: 400 })
   }
 
-  const updated = await prisma.user.update({ where: { id: user.id }, data })
+  // ── The identity lock (10 Dec 2026) ──────────────────────────────────────
+  //
+  // Once an ID is submitted (PENDING) or approved, the account's name is the
+  // one the ID was checked against, and it stays that: otherwise a person could
+  // rename themselves to the holder of somebody else's card, get it approved,
+  // and rename back. A REJECTED submission does not lock it, because the fix
+  // for a name mismatch is exactly to correct the name and send again. The
+  // date of birth needs nothing here: no route edits it once set.
+  //
+  // A CONDITIONAL write, like /api/auth/date-of-birth: a findFirst-then-update
+  // would let a submission committed in between slip past. The submit route
+  // covers the other order (a rename during its OCR) by re-reading the name.
+  const renaming = typeof data.name === "string" && data.name !== user.name
+  let updated
+  if (renaming) {
+    const written = await prisma.user.updateMany({
+      where: { id: user.id, idVerifications: { none: { status: { in: ["PENDING", "APPROVED"] } } } },
+      data,
+    })
+    if (written.count === 0) {
+      return NextResponse.json(
+        {
+          error: "Your name is locked once you have sent an ID for verification, so it always matches that ID. Contact support if it needs correcting.",
+          code: "NAME_LOCKED_BY_ID",
+        },
+        { status: 409 },
+      )
+    }
+    updated = await prisma.user.findUniqueOrThrow({ where: { id: user.id } })
+  } else {
+    updated = await prisma.user.update({ where: { id: user.id }, data })
+  }
 
   // A new password signs out every OTHER device. This one stays: the caller
   // just proved the current password, and logging them out of the screen they

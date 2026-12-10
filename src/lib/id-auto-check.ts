@@ -18,8 +18,13 @@
  *                   misread character on long numbers
  *   4  name         every part of the account name is on the card
  *   5  age          the date of birth on the card makes the holder 18+
- *                   (recorded whether it equals the account's)
  *   6  expiry       a licence, passport or postal ID is not past its date
+ *   7  dob          the date of birth on the card IS the account's date of
+ *                   birth (10 Dec 2026: was only recorded, now required). A
+ *                   card whose birth date was surely read and differs is
+ *                   refused; one whose birth date could not be surely read is
+ *                   a retake, never an approval. With the name check this is
+ *                   what stops one person verifying with somebody else's ID.
  *
  * Each check is "pass", "fail" or "unknown" (could not be read). The decision:
  *   - every check passes → APPROVED
@@ -69,6 +74,8 @@ export interface AutoCheckResult {
     name: CheckResult
     age: CheckResult
     expiry: CheckResult | "n/a"
+    /** The card's date of birth is the account's (strict since 10 Dec 2026). */
+    dob: CheckResult
   }
   detail: {
     sharpness: number
@@ -111,6 +118,40 @@ export const TYPE_PHRASES: Record<IdTypeDb, string[]> = {
   VOTERS_ID: ["COMMISSION ON ELECTIONS", "COMELEC", "VOTER S IDENTIFICATION", "VOTERS IDENTIFICATION"],
 }
 const GOVERNMENT_PHRASES = ["REPUBLIC OF THE PHILIPPINES", "REPUBLIKA NG PILIPINAS"]
+
+/**
+ * Words printed on (nearly) every Philippine ID whatever its holder's name:
+ * the country heading ("REPUBLIKA NG PILIPINAS / REPUBLIC OF THE
+ * PHILIPPINES", the same words the government score above reads) and the
+ * national ID's title and field labels (10 Dec 2026).
+ *
+ * An account NAMED with these ("Republic Pilipinas") matched every part of
+ * its name against any card's heading, so the name check passed on anybody's
+ * ID. So they are refused as account names (@/lib/validation) and, for an
+ * account that already has one, never count as a matched name part below.
+ * Short connectives ("NG", "OF", "THE") are not listed: "Ng" is a real
+ * surname, and a name part needs two letters to be checked at all.
+ */
+export const ID_HEADER_WORDS = [
+  "REPUBLIC", "REPUBLIKA", "PHILIPPINES", "PHILIPPINE", "PILIPINAS",
+  "PAMBANSANG", "PAGKAKAKILANLAN", "APELYIDO", "PANGALAN", "SURNAME", "KAPANGANAKAN",
+] as const
+
+/**
+ * True when one word of a name reads as an ID header word, at the same
+ * similarity the name check uses: "Republik" or "Pilipnas" would match the
+ * heading on a card just as the exact word does.
+ */
+export function isIdHeaderWord(word: string): boolean {
+  const w = cleanText(word).replace(/ /g, "")
+  if (w.length < 2) return false
+  return ID_HEADER_WORDS.some((h) => similarity(w, h) >= NAME_TOKEN_MATCH)
+}
+
+/** Any word of `name` (split the way the name check splits it) is an ID header word. */
+export function nameHasIdHeaderWord(name: string): boolean {
+  return cleanText(name).split(" ").some(isIdHeaderWord)
+}
 export const HAS_EXPIRY: ReadonlySet<IdTypeDb> = new Set(["DRIVERS_LICENCE", "PASSPORT", "POSTAL_ID"])
 
 // ── Text helpers ─────────────────────────────────────────────────────────────
@@ -405,7 +446,9 @@ export function autoCheckId(input: AutoCheckInput): AutoCheckResult {
   const allowed = typedKey.length >= 10 ? 1 : 0
   const parts = cleanText(input.accountName).split(" ").filter((w) => w.length >= 2)
   const mrzName = input.selectedType === "PASSPORT" ? readMrzName(input.text) : null
-  const matched = parts.filter((p) =>
+  // A header word in the account's name is never "found": it is on every card
+  // (see ID_HEADER_WORDS), so it proves nothing about whose card this is.
+  const matched = parts.filter((p) => !isIdHeaderWord(p)).filter((p) =>
     words.some((w) => similarity(w, p) >= NAME_TOKEN_MATCH) ||
     // A passport's code line spells every name part (see readMrzName).
     (!!mrzName && p.length >= 3 && substringEdits(p.replace(/[^A-Z]/g, ""), mrzName) <= (p.length >= 6 ? 1 : 0)))
@@ -457,7 +500,17 @@ export function autoCheckId(input: AutoCheckInput): AutoCheckResult {
   // confident read. Otherwise a glare-hidden birth date let the issue date
   // stand in for it and a passport was refused as a four-year-old's.
   const sureRead = strongRead && input.ocrConfidence >= 80
-  const dobMatchesAccount = dob && input.accountDob ? sameDay(dob, input.accountDob) || dates.some((d) => sameDay(d.date, input.accountDob as Date)) : null
+  // Matched against the card's BIRTH date only (10 Dec 2026): the code line's
+  // when it holds, else the chosen birth date and any other date under a birth
+  // label (a two-column "birth | issue" row). It used to accept any date on
+  // the card, issue and expiry included.
+  const birthCandidates = mrzBirth ? [mrzBirth] : [dob, ...births.filter(plausibleBirthOf).map((d) => d.date)].filter((d): d is Date => !!d)
+  const dobMatchesAccount = input.accountDob && birthCandidates.length ? birthCandidates.some((d) => sameDay(d, input.accountDob as Date)) : null
+  // 7 dob: strict. Refused only on a birth date that is surely the one meant,
+  // the same bar the under-18 refusal uses; otherwise not matching is a retake.
+  let dobCheck: CheckResult = "unknown"
+  if (dobMatchesAccount === true) dobCheck = "pass"
+  else if (dobMatchesAccount === false && (mrzBirth || (labelledBirth && sureRead))) dobCheck = "fail"
   const ageYears = dob ? yearsBetween(dob, today) : null
   let age: CheckResult = "unknown"
   if (ageYears !== null) age = ageYears >= 18 ? "pass" : mrzBirth || (labelledBirth && sureRead) ? "fail" : "unknown"
@@ -484,7 +537,7 @@ export function autoCheckId(input: AutoCheckInput): AutoCheckResult {
     expiry = !exp ? "unknown" : exp >= today ? "pass" : mrz?.expiry || (labelledExp && sureRead && !loneUnderTwoColumns) ? "fail" : "unknown"
   }
 
-  const checks = { readable, document, number, name, age, expiry }
+  const checks = { readable, document, number, name, age, expiry, dob: dobCheck }
   const detail = {
     sharpness: Math.round(input.sharpness),
     ocrConfidence: Math.round(input.ocrConfidence),
@@ -516,10 +569,15 @@ export function autoCheckId(input: AutoCheckInput): AutoCheckResult {
   if (expiry === "fail") return reject("EXPIRED_ID", 0.85)
   if (number === "fail") return reject("NUMBER_MISMATCH", 0.8)
   if (name === "fail") return reject("NAME_MISMATCH", 0.8)
-  // Approval needs every check read and passed, including the birth date:
-  // an ID whose date of birth could not be read is not approved on the
-  // strength of the date typed at sign-up.
-  if (number !== "pass" || name !== "pass" || age !== "pass" || expiry === "unknown") return reject("BLURRY_PHOTO", 0.5)
+  // A different date of birth is the same refusal as a different name: the
+  // card is not this account's. NAME_MISMATCH and not a reason of its own
+  // because the reason set is a database enum and the schema is frozen; its
+  // wording covers both (@/lib/id-verification REJECTION_FIX).
+  if (dobCheck === "fail") return reject("NAME_MISMATCH", 0.8)
+  // Approval needs every check read and passed, including the birth date and
+  // that it is the account's: an ID whose date of birth could not be read is
+  // not approved on the strength of the date typed at sign-up.
+  if (number !== "pass" || name !== "pass" || age !== "pass" || dobCheck !== "pass" || expiry === "unknown") return reject("BLURRY_PHOTO", 0.5)
 
   // Approved. Confidence rises with how clean the read was.
   const conf = Math.min(0.99, 0.75 + (input.ocrConfidence / 100) * 0.15 + (numberEdits === 0 ? 0.05 : 0) + (dobMatchesAccount ? 0.04 : 0))
