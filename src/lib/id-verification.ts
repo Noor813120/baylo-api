@@ -219,8 +219,10 @@ export const REJECTION_FIX: Record<RejectionReasonWire, string> = {
     "That ID has expired. Send a current one — any of the accepted types will do.",
   wrong_document_type:
     "That document is not one we accept. Student IDs, company IDs and barangay certificates are not on the list; a national ID, driver's licence, passport, UMID, PhilHealth, postal ID or voter's ID is.",
+  // Also a photo that is not of the physical card itself (11 Dec 2026, see
+  // @/lib/id-card-check): the reason set is a frozen enum, so they share one.
   not_government_id:
-    "That is not a government-issued ID. It has to be a document issued by a national agency — the accepted list is on the submission screen.",
+    "We need a camera photo of your physical government ID. Screenshots, photos of a screen, photocopies, printouts and documents made on a computer are not accepted, nor are IDs not issued by a national agency (the accepted list is on the submission screen).",
   number_mismatch:
     "The ID number you typed does not match the one on the photo. Check the number, type it exactly as printed, and retake the photo so every digit is clear.",
   underage:
