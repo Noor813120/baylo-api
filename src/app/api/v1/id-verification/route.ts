@@ -311,20 +311,30 @@ export async function POST(req: NextRequest) {
   // exact one: the same card read once as ...3456 and once as ...3458 must
   // not verify two accounts.
   let idNumberRaw = typedRaw
+  // A clear refusal (somebody else's name or birth date, expired, under 18,
+  // not a government ID) does not need the number, and is not a retake: it
+  // used to come back as "could not read the number", free and unlimited, so
+  // a stranger's card could be tried again and again (11 Dec 2026). It is
+  // recorded as the refusal it is, and counts as a try. Its claimKey is null.
+  const definiteRefusal = auto?.decision === "REJECTED" && auto.reason !== "BLURRY_PHOTO"
   if (!typed) {
     const n = readNumber ? normaliseIdNumber(readNumber) : ""
-    if (n.length < MIN_ID_NUMBER_LENGTH || n.length > MAX_ID_NUMBER_LENGTH) {
+    const unreadable = n.length < MIN_ID_NUMBER_LENGTH || n.length > MAX_ID_NUMBER_LENGTH
+    if (unreadable && definiteRefusal) {
+      idNumberRaw = n
+    } else if (unreadable) {
       return invalid(
         "We could not read the ID number on the photo. Retake it flat and in good light with the number sharp, or type the number instead.",
         { rule: "ID_NUMBER_UNREADABLE" },
       )
+    } else {
+      idNumberRaw = n
+      const claimed = await prisma.idVerification.findFirst({
+        where: { claimKey: { in: [hashIdNumber(n), ...nearIdNumberHashes(n)] } },
+        select: { id: true },
+      })
+      if (claimed) return alreadyRegistered()
     }
-    idNumberRaw = n
-    const claimed = await prisma.idVerification.findFirst({
-      where: { claimKey: { in: [hashIdNumber(n), ...nearIdNumberHashes(n)] } },
-      select: { id: true },
-    })
-    if (claimed) return alreadyRegistered()
   }
   const idNumberHash = hashIdNumber(idNumberRaw)
 

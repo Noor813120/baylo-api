@@ -232,6 +232,14 @@ async function main() {
   check("no review note", !(r12?.autoChecks as Wire)?.review)
 
   await cleanup()
+  // ── 13 ──
+  console.log("\n13  a relative's card with no readable number is refused, not a free retake")
+  const juanR = await makeUser("juanrel", "Juan Santos", MARIA.dob)
+  const s13 = await submit(juanR.token, "UMID", await renderCard("UMID", MARIA, { withoutNumber: true }))
+  const [r13] = await rows(juanR.id)
+  check("REJECTED as NAME_MISMATCH, not ID_NUMBER_UNREADABLE", s13.body?.meta?.rule !== "ID_NUMBER_UNREADABLE" && r13?.status === "REJECTED" && r13?.rejectionReason === "NAME_MISMATCH", { status: s13.status, body: s13.body, row: r13?.status, reason: r13?.rejectionReason })
+  check("it counts as a try and claims no number", r13?.claimKey === null)
+
   console.log(`\nverify-id-identity-rules: ${pass} passed, ${fail} failed`)
   process.exit(fail ? 1 : 0)
 }

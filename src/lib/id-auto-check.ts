@@ -586,8 +586,22 @@ export function autoCheckId(input: AutoCheckInput): AutoCheckResult {
   // person. Some found = unknown: OCR often drops a short name ("LIM", "TAN"),
   // so that is a retake, not a refusal.
   let name: CheckResult = "unknown"
+  // Somebody else's card that shares part of the name (11 Dec 2026): a
+  // relative's ID, "MARIA DELA CRUZ" for the account "Juan Dela Cruz", was a
+  // retake because the surname matched. Now the account's FIRST or LAST name
+  // part missing outright from a well-read card refuses it: nothing on the
+  // card even resembles it (under 0.6 alike, so a glare-misread "JUAM" for
+  // "JUAN" is still only a retake). Middle parts never refuse, since cards
+  // print them as initials, and parts under 4 letters never do, since OCR
+  // drops those.
+  const named = parts.filter((p) => !isIdHeaderWord(p))
+  const clearlyAbsent = (p: string) =>
+    p.length >= 4 && !matched.includes(p) && !words.some((w) => similarity(w, p) >= 0.6) &&
+    !(mrzName && substringEdits(p.replace(/[^A-Z]/g, ""), mrzName) <= 2)
+  const endsAbsent = named.length >= 2 && [named[0], named[named.length - 1]].some(clearlyAbsent)
   if (parts.length && matched.length === parts.length) name = "pass"
   else if (matched.length === 0 && strongRead && document === "pass" && nameAreaRead(text)) name = "fail"
+  else if (matched.length > 0 && endsAbsent && strongRead && document === "pass" && nameAreaRead(text)) name = "fail"
 
   // 5 + 6 dates
   const dates = findDates(input.text)
