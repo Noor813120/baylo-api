@@ -154,4 +154,26 @@ ok("a stranger's card is still refused on name when the number came off the phot
   const r = autoCheckId({ ...nid, typedNumber: extractIdNumber(text, "NATIONAL_ID")!, numberFromPhoto: true, text })
   assert.equal(r.reason, "NAME_MISMATCH")
 })
+
+// ── 11 Dec 2026: a relative's card, sharing the surname ─────────────────────
+ok("a relative's card (same surname, other given name) is refused on name", () => {
+  const text = nationalId("JANUARY 15, 1995", "Apelyido/Last Name DELA CRUZ Mga Pangalan/Given Names MARIA")
+  const r = autoCheckId({ ...nid, text })
+  assert.equal(r.reason, "NAME_MISMATCH", JSON.stringify(r.checks))
+})
+ok("same given name, other surname is refused on name", () => {
+  const text = nationalId("JANUARY 15, 1995", "Apelyido/Last Name SANTOS Mga Pangalan/Given Names JUAN")
+  const r = autoCheckId({ ...nid, accountName: "Juan Reyes", text })
+  assert.equal(r.reason, "NAME_MISMATCH", JSON.stringify(r.checks))
+})
+ok("glare-misread given name is still a retake, not a refusal", () => {
+  const text = nationalId("JANUARY 15, 1995", "Apelyido/Last Name DELA CRUZ Mga Pangalan/Given Names JUAM")
+  const r = autoCheckId({ ...nid, text })
+  assert.notEqual(r.reason, "NAME_MISMATCH", JSON.stringify(r.checks))
+})
+ok("a middle name printed as an initial never refuses", () => {
+  const text = nationalId("JANUARY 15, 1995", "Apelyido/Last Name DELA CRUZ Mga Pangalan/Given Names JUAN M.")
+  const r = autoCheckId({ ...nid, accountName: "Juan Miguel Dela Cruz", text })
+  assert.notEqual(r.reason, "NAME_MISMATCH", JSON.stringify(r.checks))
+})
 console.log(`verify-id-auto-check: all ${n} checks passed`)
