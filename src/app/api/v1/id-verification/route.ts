@@ -29,6 +29,7 @@ import {
 } from "@/lib/id-verification"
 import { destroyIdImage, uploadIdImage } from "@/lib/id-verification-image"
 import { autoCheckEnabled, runIdAutoCheck } from "@/lib/id-auto-verify"
+import { cardCheckEnabled, runCardCheck, type CardCheck } from "@/lib/id-card-check"
 import type { AutoCheckResult } from "@/lib/id-auto-check"
 
 export const dynamic = "force-dynamic"
@@ -277,16 +278,34 @@ export async function POST(req: NextRequest) {
   let auto: AutoCheckResult | null = null
   let autoError: string | null = null
   let readNumber: string | null = null
+  let card: CardCheck | null = null
   if (!devApprove && autoCheckEnabled()) {
+    // Is it a photo of a PHYSICAL card? (11 Dec 2026; @/lib/id-card-check.)
+    // Started first and awaited after, so it runs alongside the text reader
+    // and adds no waiting.
+    const cardRun = cardCheckEnabled() ? runCardCheck(sanitized.buffer, ID_TYPE_LABEL[idType]) : null
     const run = await runIdAutoCheck(sanitized.buffer, {
       selectedType: toDbIdType(idType),
       typedNumber: typed ? typedRaw : null,
       accountName: account?.name ?? "",
       accountDob: account?.dateOfBirth ?? null,
     })
+    const cardResult = cardRun ? await cardRun : null
     if (run.ok) {
       auto = run.result
       readNumber = run.readNumber
+      // Only an approval depends on it: a refusal stands on its own.
+      if (auto.decision === "APPROVED" && cardResult) {
+        if (!cardResult.ok) {
+          // Never approved without the check: 503 below, nothing used up.
+          autoError = `card check: ${cardResult.error}`
+        } else {
+          card = cardResult.check
+          if (card.verdict === "not_physical") {
+            auto = { ...auto, decision: "REJECTED", reason: "NOT_GOVERNMENT_ID", confidence: 0.8 }
+          }
+        }
+      } else if (cardResult?.ok) card = cardResult.check
     } else autoError = run.error
   }
 
@@ -417,7 +436,7 @@ export async function POST(req: NextRequest) {
         autoDecision: auto ? auto.decision : null,
         autoConfidence: auto?.confidence ?? null,
         autoChecks: auto
-          ? { reason: auto.reason, checks: auto.checks, detail: auto.detail }
+          ? { reason: auto.reason, checks: auto.checks, detail: auto.detail, ...(card ? { card: { verdict: card.verdict, kind: card.kind } } : {}) }
           : undefined,
         autoCheckedAt: auto ? now : null,
       },
