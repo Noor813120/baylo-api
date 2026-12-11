@@ -230,7 +230,7 @@ export const REJECTION_FIX: Record<RejectionReasonWire, string> = {
 // ── The cap ──────────────────────────────────────────────────────────────────
 
 /**
- * Three submissions per account, for the lifetime of the account.
+ * Three submissions per account in any ID_ATTEMPT_WINDOW_DAYS days (below; it was for the lifetime of the account until 11 Dec 2026).
  *
  * Not a rate limit — a budget. The in-memory limiter in @/lib/rate-limit is per
  * process and resets on restart, which is fine for "stop a script" and useless
@@ -242,6 +242,17 @@ export const REJECTION_FIX: Record<RejectionReasonWire, string> = {
  * human review. After the third, support — a person, not a form.
  */
 export const MAX_ID_SUBMISSIONS = 3
+
+/**
+ * The cap is per WINDOW, not for life (11 Dec 2026). Every decision is now
+ * automatic, so after three refusals there is no person to send the fourth
+ * try to: instead the oldest of the three ages out after this many days and
+ * a try comes back. A real person with a hard-to-read ID waits, never stays
+ * locked out; somebody grinding through forged or borrowed IDs is slowed to
+ * three a week.
+ */
+export const ID_ATTEMPT_WINDOW_DAYS = 7
+const ID_ATTEMPT_WINDOW_MS = ID_ATTEMPT_WINDOW_DAYS * 24 * 60 * 60 * 1000
 
 // ── The digest ───────────────────────────────────────────────────────────────
 
@@ -362,7 +373,7 @@ export type IdVerificationWireStatus =
   | "approved"
   /** Rejected, with attempts left. */
   | "rejected"
-  /** Rejected three times. Support only. */
+  /** Rejected three times in the window: wait until `nextAttemptAt`. */
   | "exhausted"
 
 export interface IdVerificationState {
@@ -371,9 +382,12 @@ export interface IdVerificationState {
   status: IdVerificationWireStatus
   /** True when the account was let past without a review. */
   grandfathered: boolean
+  /** Submissions in the last ID_ATTEMPT_WINDOW_DAYS days. */
   attemptsUsed: number
   attemptsRemaining: number
   maxAttempts: number
+  /** When a try comes back, while none is left; null otherwise. */
+  nextAttemptAt: Date | null
   /** The most recent submission, if any. */
   latest: {
     id: string
@@ -400,7 +414,8 @@ export async function loadIdVerificationState(
   userId: string,
   db: Db = prisma,
 ): Promise<IdVerificationState> {
-  const [user, latest, attemptsUsed] = await Promise.all([
+  const windowStart = new Date(Date.now() - ID_ATTEMPT_WINDOW_MS)
+  const [user, latest, recent] = await Promise.all([
     db.user.findUnique({
       where: { id: userId },
       select: { idVerifiedGrandfatheredAt: true },
@@ -418,8 +433,15 @@ export async function loadIdVerificationState(
         attemptCount: true,
       },
     }),
-    db.idVerification.count({ where: { userId } }),
+    // The submissions still inside the window, oldest first: their count is
+    // what is used, and the oldest one's age says when a try comes back.
+    db.idVerification.findMany({
+      where: { userId, submittedAt: { gte: windowStart } },
+      orderBy: { submittedAt: "asc" },
+      select: { submittedAt: true },
+    }),
   ])
+  const attemptsUsed = recent.length
 
   const grandfathered = !!user?.idVerifiedGrandfatheredAt
   // An APPROVED row anywhere in the history counts, not merely the latest one.
@@ -431,6 +453,11 @@ export async function loadIdVerificationState(
     (await db.idVerification.count({ where: { userId, status: "APPROVED" } })) > 0
 
   const attemptsRemaining = Math.max(0, MAX_ID_SUBMISSIONS - attemptsUsed)
+  // The try that comes back first is the oldest one in the window.
+  const nextAttemptAt =
+    attemptsRemaining > 0 || recent.length === 0
+      ? null
+      : new Date(recent[recent.length - MAX_ID_SUBMISSIONS].submittedAt.getTime() + ID_ATTEMPT_WINDOW_MS)
 
   const status: IdVerificationWireStatus = approved
     ? "approved"
@@ -456,6 +483,7 @@ export async function loadIdVerificationState(
     attemptsUsed,
     attemptsRemaining,
     maxAttempts: MAX_ID_SUBMISSIONS,
+    nextAttemptAt,
     latest: latest
       ? {
           id: latest.id,
@@ -501,6 +529,20 @@ export async function isIdVerified(userId: string, db: Db = prisma): Promise<boo
  */
 export const ID_VERIFICATION_REQUIRED = "ID_VERIFICATION_REQUIRED"
 
+/**
+ * "You can try again on 18 Dec 2026." Manila time: the date the person sees on
+ * their own phone. (11 Dec 2026, the cap is per window now.)
+ */
+export function nextTryLine(at: Date | null): string {
+  if (!at) return "You can try again soon."
+  // Built by hand, not toLocaleDateString: its format depends on the server's
+  // locale data. Manila is UTC+8 all year (no daylight saving).
+  const m = new Date(at.getTime() + 8 * 60 * 60 * 1000)
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+  const day = `${m.getUTCDate()} ${MONTHS[m.getUTCMonth()]} ${m.getUTCFullYear()}`
+  return `You can try again on ${day}. A different type of ID, or a sharper photo in good light, usually works.`
+}
+
 /** What the user is told, once, in one place. */
 function gateMessage(what: "post" | "propose", state: IdVerificationState): string {
   const act =
@@ -508,13 +550,13 @@ function gateMessage(what: "post" | "propose", state: IdVerificationState): stri
 
   switch (state.status) {
     case "pending":
-      return `Your ID is still being reviewed. You can ${act} as soon as it is approved — usually within a day.`
+      return `Your ID is still being checked. You can ${act} as soon as it is approved.`
     case "rejected":
       return `Your ID was not approved, so you cannot ${act} yet. You can submit again — ${state.attemptsRemaining} of ${state.maxAttempts} attempts left.`
     case "exhausted":
-      return `Your ID was not approved after ${state.maxAttempts} attempts, so you cannot ${act}. Contact support to continue.`
+      return `Your ID was not approved after ${state.maxAttempts} attempts, so you cannot ${act} yet. ${nextTryLine(state.nextAttemptAt)}`
     default:
-      return `Verify your ID to ${act}. It takes a photo of a government ID and is usually reviewed within a day — everything else on Baylo stays open to you in the meantime.`
+      return `Verify your ID to ${act}. It takes a photo of a government ID and is checked automatically in a few seconds — everything else on Baylo stays open to you in the meantime.`
   }
 }
 
@@ -532,6 +574,7 @@ export function publicIdVerification(state: IdVerificationState) {
     attemptsUsed: state.attemptsUsed,
     attemptsRemaining: state.attemptsRemaining,
     maxAttempts: state.maxAttempts,
+    nextAttemptAt: state.nextAttemptAt,
     latest: state.latest
       ? {
           idType: state.latest.idType,

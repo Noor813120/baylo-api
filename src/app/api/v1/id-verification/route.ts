@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma"
 import { enforceRateLimit } from "@/lib/rate-limit-config"
 import { sanitizeImage } from "@/lib/image-sanitize"
 import { writeAudit } from "@/lib/moderation"
-import { ok, unauthenticated, invalid, conflict, forbidden } from "@/lib/v1/envelope"
+import { ok, unauthenticated, invalid, conflict, forbidden, fail } from "@/lib/v1/envelope"
 import {
   ID_TYPES,
   ID_TYPE_LABEL,
@@ -16,6 +16,7 @@ import {
   devAutoApprove,
   hashIdNumber,
   loadIdVerificationState,
+  nextTryLine,
   normaliseIdNumber,
   nearIdNumberHashes,
   findSameIdentityAccounts,
@@ -104,11 +105,14 @@ export async function GET() {
  *   429  the shared upload budget
  *   409  already verified — nothing to do
  *   409  a submission is already pending
- *   403  three attempts used                      (the lifetime cap)
+ *   403  three attempts used in the last 7 days  (ID_ATTEMPT_WINDOW_DAYS)
  *   400  bad idType / ID number / missing file / too large / not an image
  *   409  that ID number is live on another account (the uniqueness rule)
  *        (a number READ OFF THE PHOTO is checked after the read, below, and
  *        a photo whose number cannot be read is a 400 ID_NUMBER_UNREADABLE)
+ *   503  the automatic check could not run        (ID_CHECK_UNAVAILABLE)
+ *   409  another verified account has this name and birth date
+ *                                                 (ID_SAME_IDENTITY)
  *   ---- only now is anything uploaded ----
  *   409  lost the race for the ID number          (the unique index)
  *   409  name or date of birth changed during the check (the row is undone)
@@ -152,12 +156,14 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  // The lifetime cap. A COUNT(*) over durable rows, not the in-memory limiter:
-  // three attempts means three, across restarts and across weeks.
+  // The cap: three in the last ID_ATTEMPT_WINDOW_DAYS days. A count over
+  // durable rows, not the in-memory limiter, so it holds across restarts.
+  // Since 11 Dec 2026 nothing goes to an admin, so the answer is a date, not
+  // "contact support".
   if (state.attemptsRemaining <= 0) {
     return forbidden(
-      `You have used all ${MAX_ID_SUBMISSIONS} ID submissions on this account. Contact support to continue.`,
-      { rule: "ID_VERIFICATION_ATTEMPTS_EXHAUSTED", idVerification: publicIdVerification(state) },
+      `You have used all ${MAX_ID_SUBMISSIONS} ID attempts for now. ${nextTryLine(state.nextAttemptAt)}`,
+      { rule: "ID_VERIFICATION_ATTEMPTS_EXHAUSTED", nextAttemptAt: state.nextAttemptAt, idVerification: publicIdVerification(state) },
     )
   }
 
@@ -241,25 +247,28 @@ export async function POST(req: NextRequest) {
     if (claimed) return alreadyRegistered()
   }
 
-  // ── The automatic check (29 Nov 2026) ──────────────────────────────────────
+  // ── The automatic check (29 Nov 2026; every case automatic 11 Dec 2026) ──
   //
-  // The system decides, not an admin (@/lib/id-auto-check):
+  // The system decides; nothing waits for an admin (@/lib/id-auto-check):
   //   approved by the check                   → APPROVED, now
-  //   refused, with tries left                → REJECTED with the reason, now
-  //                                             (the user retakes or fixes it)
-  //   not approved on the LAST try, the check
-  //   failed to run, or ID_AUTO_CHECK=0       → PENDING, for an admin
+  //   refused                                 → REJECTED with the reason, now,
+  //                                             the last try included: after
+  //                                             three, a try comes back after
+  //                                             ID_ATTEMPT_WINDOW_DAYS days
+  //   the check could not run                 → 503, nothing written, no try
+  //                                             spent: "try again in a few
+  //                                             minutes"
   //   approved, but another verified account
-  //   has the same name and birth date        → PENDING, for an admin
-  //                                             (10 Dec 2026, see below)
-  // The last-try rule is the agreed last resort: a misread must never lock a
-  // real person out, so their final attempt is seen by a person.
+  //   has the same name and birth date        → 409, nothing written, no try
+  //                                             spent (see below)
+  //   ID_AUTO_CHECK=0 (the emergency switch)  → PENDING, for an admin: the
+  //                                             one path left that needs a
+  //                                             person, used only in an outage
   //
   // A decided submission's photo is never uploaded at all: it is read here, in
   // memory, and dropped. Only a PENDING one is stored for the admin to see.
 
   const attemptCount = state.attemptsUsed + 1
-  const lastAttempt = attemptCount >= MAX_ID_SUBMISSIONS
 
   // The name and date of birth this submission is judged against. Read once,
   // and compared again once the row exists (below).
@@ -279,6 +288,18 @@ export async function POST(req: NextRequest) {
       auto = run.result
       readNumber = run.readNumber
     } else autoError = run.error
+  }
+
+  // The check could not run (a crash, a timeout): nothing is decided, so
+  // nothing is written and no try is spent (11 Dec 2026; it used to wait for
+  // an admin). The photo was never uploaded.
+  if (autoError) {
+    console.error("[id-verification] automatic check failed:", autoError.slice(0, 200))
+    return fail(
+      "UNAVAILABLE",
+      "We could not check your ID just now. Nothing was used up; try again in a few minutes.",
+      { rule: "ID_CHECK_UNAVAILABLE" },
+    )
   }
 
   // ── The number read off the photo (10 Dec 2026) ────────────────────────────
@@ -321,17 +342,28 @@ export async function POST(req: NextRequest) {
   }
 
   // One person, two IDs (10 Dec 2026): another verified (or pending) account
-  // with this name and birth date stops the AUTOMATIC approval; an admin
-  // decides. Never a refusal: a namesake born the same day is a real person.
+  // with this name and birth date. Refused automatically since 11 Dec 2026
+  // (it used to wait for an admin): the same full name AND the same birthday
+  // with a second, different ID is almost always one person opening a second
+  // account. Nothing is written and no try is spent, since a retake cannot
+  // change the answer. The known cost: a real namesake born the same day
+  // cannot verify until a face match exists. Only someone whose ID passed
+  // the check with this name and birth date ever sees this message.
   const sameIdentity = !devApprove && auto?.decision === "APPROVED" && account
     ? await findSameIdentityAccounts(userId, account.name, account.dateOfBirth)
     : []
+  if (sameIdentity.length > 0) {
+    console.log(`[id-verification] same name and birth date as ${sameIdentity.length} verified account(s); refused`)
+    return conflict(
+      "An account with this name and birth date is already verified. If it's yours, sign in to that account instead.",
+      { rule: "ID_SAME_IDENTITY" },
+    )
+  }
 
-  const status: "APPROVED" | "REJECTED" | "PENDING" = sameIdentity.length > 0
-    ? "PENDING"
-    : devApprove || auto?.decision === "APPROVED"
+  // PENDING only when the automatic check is switched off (ID_AUTO_CHECK=0).
+  const status: "APPROVED" | "REJECTED" | "PENDING" = devApprove || auto?.decision === "APPROVED"
     ? "APPROVED"
-    : auto && !lastAttempt
+    : auto
       ? "REJECTED"
       : "PENDING"
   const reason = status === "REJECTED" ? (auto?.reason ?? "BLURRY_PHOTO") : null
@@ -372,18 +404,12 @@ export async function POST(req: NextRequest) {
         imagePublicId: image?.publicId ?? null,
         ...(decided ? { reviewedAt: now } : {}),
         ...(devApprove ? { reviewedById: userId } : {}),
-        autoDecision: auto ? auto.decision : autoError ? "ERROR" : null,
+        autoDecision: auto ? auto.decision : null,
         autoConfidence: auto?.confidence ?? null,
         autoChecks: auto
-          ? {
-              reason: auto.reason, checks: auto.checks, detail: auto.detail,
-              // Why an approved check still reached an admin, and with whom.
-              ...(sameIdentity.length > 0 ? { review: { rule: "SAME_NAME_AND_BIRTH_DATE", otherAccounts: sameIdentity } } : {}),
-            }
-          : autoError
-            ? { error: autoError.slice(0, 200) }
-            : undefined,
-        autoCheckedAt: auto || autoError ? now : null,
+          ? { reason: auto.reason, checks: auto.checks, detail: auto.detail }
+          : undefined,
+        autoCheckedAt: auto ? now : null,
       },
       select: { id: true },
     })
@@ -431,6 +457,8 @@ export async function POST(req: NextRequest) {
     // (there is no person behind the decision) and its reason says so, so a
     // system decision can never be mistaken for one a moderator made.
     const remaining = Math.max(0, MAX_ID_SUBMISSIONS - attemptCount)
+    // For the date a try comes back, when this was the last one.
+    const stateNow = remaining > 0 ? null : await loadIdVerificationState(userId)
     const wireReason = reason ? toWireRejectionReason(reason) : null
     await prisma.$transaction(async (tx) => {
       await writeAudit(tx, {
@@ -451,7 +479,9 @@ export async function POST(req: NextRequest) {
           type: status === "APPROVED" ? "ID_VERIFICATION_APPROVED" : "ID_VERIFICATION_REJECTED",
           message: status === "APPROVED"
             ? "Your ID was approved. You can post items and propose deferred agreements now."
-            : `${REJECTION_FIX[wireReason as RejectionReasonWire]} You have ${remaining} of ${MAX_ID_SUBMISSIONS} attempts left.`,
+            : remaining > 0
+              ? `${REJECTION_FIX[wireReason as RejectionReasonWire]} You have ${remaining} of ${MAX_ID_SUBMISSIONS} attempts left.`
+              : `${REJECTION_FIX[wireReason as RejectionReasonWire]} That was your last attempt for now. ${nextTryLine(stateNow?.nextAttemptAt ?? null)}`,
           link: "/dashboard",
           entityType: "id_verification",
           entityId: created.id,
@@ -468,9 +498,8 @@ export async function POST(req: NextRequest) {
     },
     {
       autoApproved: status === "APPROVED",
-      // Who decided: "system" (the automatic check), or "admin" (still
-      // pending: last attempt, the check could not run, or another verified
-      // account has the same name and birth date).
+      // Who decided: "system" (the automatic check), or "admin" (pending:
+      // only while the automatic check is switched off, ID_AUTO_CHECK=0).
       decidedBy: decided ? "system" : "admin",
     },
   )
