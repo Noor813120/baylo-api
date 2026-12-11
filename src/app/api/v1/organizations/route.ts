@@ -3,11 +3,46 @@ import { resolveSession } from "@/lib/api-auth"
 import prisma from "@/lib/prisma"
 import { enforceRateLimit } from "@/lib/rate-limit-config"
 import { sanitizeImage } from "@/lib/image-sanitize"
-import { ok, unauthenticated, invalid, conflict, forbidden } from "@/lib/v1/envelope"
+import { ok, unauthenticated, invalid, conflict, forbidden, fail } from "@/lib/v1/envelope"
 import { activeOrgsFor, createOrganization } from "@/lib/organizations"
 import { destroyOrgDocument, uploadOrgDocument } from "@/lib/org-document"
+import { isIdVerified, manilaDay } from "@/lib/id-verification"
+import { autoCheckEnabled } from "@/lib/id-auto-verify"
+import { runOrgAutoCheck } from "@/lib/org-auto-verify"
+import { applyOrgDecision } from "@/lib/org-decision"
+import { writeAudit } from "@/lib/moderation"
 
 export const dynamic = "force-dynamic"
+/** The automatic check reads the photo in this request; see @/lib/org-auto-verify. */
+export const maxDuration = 60
+
+/**
+ * ── AUTOMATIC SINCE 11 DEC 2026 ─────────────────────────────────────────────
+ *
+ * With the automatic check on (the default; ID_AUTO_CHECK=0 is the switch-off
+ * back to the admin queue below), POST decides the shop at once:
+ *
+ *   403  ORG_OWNER_ID_REQUIRED   the owner's own ID is verified first: a DTI
+ *        certificate names its owner, and that name is checked against the
+ *        name the verified ID locked
+ *   403  ORG_CHECK_EXHAUSTED     3 refused certificates in 7 days
+ *   409  ORG_NUMBER_TAKEN        one registration number, one shop
+ *   400  ORG_DOCUMENT_REFUSED    the certificate failed a check; the reason and
+ *        what to fix are in the message. Nothing is created; the refusal is
+ *        kept as an audit row, which is what the 3-in-7-days cap counts
+ *   503  ORG_CHECK_UNAVAILABLE   the reader failed; nothing is used up
+ *   200  VERIFIED                created (or, for an older PENDING/REJECTED
+ *        shop of this owner, re-checked) and verified in one transaction
+ *
+ * The certificate photo is read in memory and never uploaded or stored.
+ */
+export const ORG_ATTEMPTS = 3
+export const ORG_ATTEMPT_WINDOW_DAYS = 7
+/** Marks an automatic refusal's audit row; the attempt count reads it. */
+const AUTO_MARK = '"auto":true'
+
+/** Registration numbers compared without spaces, dashes or case. */
+const numberKey = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "")
 
 /**
  * /api/v1/organizations — create one, and list the ones I may act as.
@@ -109,10 +144,17 @@ export async function GET() {
   const session = await resolveSession()
   if (!session?.user?.id) return unauthenticated()
 
-  const organizations = await activeOrgsFor(prisma, session.user.id)
+  const [organizations, ownerIdVerified] = await Promise.all([
+    activeOrgsFor(prisma, session.user.id),
+    isIdVerified(session.user.id),
+  ])
 
   return ok({
     organizations,
+    // 11 Dec 2026: a shop is checked against its owner's verified ID, so the
+    // form asks for that first. `autoCheck` false: the old admin review.
+    ownerIdVerified,
+    autoCheck: autoCheckEnabled(),
     // Staff invitations were removed in schema v2. Always empty; kept on the
     // wire because shipped clients read the field.
     invitations: [],
@@ -137,7 +179,7 @@ export async function POST(req: NextRequest) {
 
   const me = await prisma.user.findUnique({
     where: { id: userId },
-    select: { isOrgAccount: true },
+    select: { isOrgAccount: true, name: true },
   })
   // An organisation cannot found an organisation. The backing row has no way
   // to reach this endpoint today — it cannot log in — but the rule belongs
@@ -151,14 +193,46 @@ export async function POST(req: NextRequest) {
   // mint organisations at will is an account that can mint listing identities
   // at will, and every one of them is a fresh, unreviewed profile. Raising this
   // is a product decision that should come with a reason.
+  const auto = autoCheckEnabled()
   const existingOwnership = await prisma.organization.findFirst({
     where: { ownerId: userId },
-    select: { id: true, name: true },
+    select: { id: true, name: true, orgUserId: true, verificationStatus: true, businessDocPublicId: true },
   })
-  if (existingOwnership) {
+  // Automatic: an older shop still PENDING or REJECTED from the admin days is
+  // re-checked with this certificate rather than left waiting for nobody.
+  const recheck = auto && existingOwnership && existingOwnership.verificationStatus !== "VERIFIED" ? existingOwnership : null
+  if (existingOwnership && !recheck) {
     return conflict("You already run an organisation on this account.", {
-      organization: existingOwnership,
+      organization: { id: existingOwnership.id, name: existingOwnership.name },
     })
+  }
+
+  let attemptWindowStart: Date | null = null
+  if (auto) {
+    if (!(await isIdVerified(userId))) {
+      return forbidden(
+        "Verify your own ID first. A shop is checked against its owner's verified ID, so the name on the DTI certificate must match it.",
+        { rule: "ORG_OWNER_ID_REQUIRED" },
+      )
+    }
+    attemptWindowStart = new Date(Date.now() - ORG_ATTEMPT_WINDOW_DAYS * 864e5)
+    const refusals = await prisma.adminAction.findMany({
+      where: {
+        actorId: userId,
+        action: "ORGANIZATION_REJECTED",
+        createdAt: { gte: attemptWindowStart },
+        detail: { contains: AUTO_MARK },
+      },
+      select: { createdAt: true },
+      orderBy: { createdAt: "asc" },
+    })
+    if (refusals.length >= ORG_ATTEMPTS) {
+      const nextAttemptAt = new Date(refusals[refusals.length - ORG_ATTEMPTS].createdAt.getTime() + ORG_ATTEMPT_WINDOW_DAYS * 864e5)
+      return forbidden(
+        `Your certificate was not approved ${ORG_ATTEMPTS} times this week. You can try again on ${manilaDay(nextAttemptAt)}.`,
+        { rule: "ORG_CHECK_EXHAUSTED", nextAttemptAt: nextAttemptAt.toISOString() },
+      )
+    }
   }
 
   let form: FormData
@@ -185,13 +259,13 @@ export async function POST(req: NextRequest) {
   const dtiRegistrationNumber = normaliseDti(form.get("dtiRegistrationNumber"))
   if (!dtiRegistrationNumber) {
     return invalid(
-      `Enter the DTI registration number shown on your certificate — letters, digits, spaces, "-", "/" or ".", up to ${MAX_DTI} characters.`,
+      `Enter the DTI or SEC registration number shown on your certificate — letters, digits, spaces, "-", "/" or ".", up to ${MAX_DTI} characters.`,
     )
   }
 
   const file = form.get("file")
   if (!(file instanceof File)) {
-    return invalid("Attach a photo of your DTI/SEC registration or barangay permit.")
+    return invalid("Attach a photo of your DTI or SEC certificate.")
   }
   if (file.size > MAX_IMAGE_BYTES) return invalid("The document must be under 10 MB.")
 
@@ -204,6 +278,20 @@ export async function POST(req: NextRequest) {
   } catch {
     return invalid("That file is not an image we can read. Send a JPEG or PNG photo.")
   }
+
+  if (auto) {
+    return autoRegister({
+      userId,
+      ownerName: me?.name ?? "",
+      name,
+      businessCategory: categoryRaw,
+      registrationNumber: dtiRegistrationNumber,
+      image: sanitized.buffer,
+      recheck,
+    })
+  }
+
+  // ── ID_AUTO_CHECK=0: the admin review, unchanged ──────────────────────────
 
   let document: { url: string; publicId: string }
   try {
@@ -262,5 +350,141 @@ export async function POST(req: NextRequest) {
         "your business document, and the verified badge appears then too.",
     },
     { created: true },
+  )
+}
+
+/** One registration number, one shop: another VERIFIED or PENDING shop holding it. */
+async function numberTaken(
+  registrationNumber: string,
+  exceptOrgId: string | null,
+  db: Pick<typeof prisma, "organization"> = prisma,
+): Promise<boolean> {
+  const key = numberKey(registrationNumber)
+  const rows = await db.organization.findMany({
+    where: {
+      dtiRegistrationNumber: { not: null },
+      verificationStatus: { in: ["VERIFIED", "PENDING"] },
+      ...(exceptOrgId ? { id: { not: exceptOrgId } } : {}),
+    },
+    select: { dtiRegistrationNumber: true },
+  })
+  return rows.some((r) => numberKey(r.dtiRegistrationNumber ?? "") === key)
+}
+
+/** The automatic path of POST. See the header at the top of this file. */
+async function autoRegister(input: {
+  userId: string
+  ownerName: string
+  name: string
+  businessCategory: string
+  registrationNumber: string
+  image: Buffer
+  recheck: { id: string; name: string; orgUserId: string; businessDocPublicId: string | null } | null
+}) {
+  const { userId, recheck } = input
+  const taken = () =>
+    conflict("A shop with this registration number is already on Baylo.", { rule: "ORG_NUMBER_TAKEN" })
+  if (await numberTaken(input.registrationNumber, recheck?.id ?? null)) return taken()
+
+  const check = await runOrgAutoCheck(input.image, {
+    businessName: input.name,
+    registrationNumber: input.registrationNumber,
+    ownerName: input.ownerName,
+  })
+  if (!check.ok) {
+    return fail("UNAVAILABLE", "We could not check your certificate just now. Nothing was used up; try again in a few minutes.", {
+      rule: "ORG_CHECK_UNAVAILABLE",
+    })
+  }
+  const result = check.result
+  const findings = { auto: true, docType: result.docType, checks: result.checks, ms: check.ms }
+
+  if (!result.approved) {
+    // Kept as an audit row (no new table in the schema freeze): the record of
+    // what was decided, and what the 3-in-7-days cap counts.
+    await writeAudit(prisma, {
+      actorId: userId,
+      action: "ORGANIZATION_REJECTED",
+      targetType: "ORGANIZATION",
+      targetId: recheck?.id ?? userId,
+      reason: "Automatic certificate check",
+      detail: { ...findings, organizationName: input.name, rejectionReason: result.reason },
+    })
+    const since = new Date(Date.now() - ORG_ATTEMPT_WINDOW_DAYS * 864e5)
+    const used = await prisma.adminAction.count({
+      where: { actorId: userId, action: "ORGANIZATION_REJECTED", createdAt: { gte: since }, detail: { contains: AUTO_MARK } },
+    })
+    const attemptsLeft = Math.max(0, ORG_ATTEMPTS - used)
+    return invalid(
+      `${result.message} ` +
+        (attemptsLeft > 0
+          ? `${attemptsLeft} of ${ORG_ATTEMPTS} tries left this week.`
+          : `That was the last try this week; you can try again on ${manilaDay(new Date(Date.now() + ORG_ATTEMPT_WINDOW_DAYS * 864e5))}.`),
+      { rule: "ORG_DOCUMENT_REFUSED", rejectionReason: result.reason, attemptsLeft },
+    )
+  }
+
+  // Approved: created (or re-checked) and verified in one transaction, so a
+  // shop never exists half-decided. The number is checked again inside it.
+  const decided = await prisma.$transaction(async (tx) => {
+    if (await numberTaken(input.registrationNumber, recheck?.id ?? null, tx)) return null
+    let org: { id: string; orgUserId: string }
+    if (recheck) {
+      await tx.organization.update({
+        where: { id: recheck.id },
+        data: {
+          name: input.name,
+          businessCategory: input.businessCategory as never,
+          dtiRegistrationNumber: input.registrationNumber,
+          verificationStatus: "PENDING",
+          rejectionReason: null,
+        },
+      })
+      await tx.user.update({ where: { id: recheck.orgUserId }, data: { name: input.name } })
+      org = { id: recheck.id, orgUserId: recheck.orgUserId }
+    } else {
+      const created = await createOrganization(
+        { founderUserId: userId, name: input.name, businessCategory: input.businessCategory, dtiRegistrationNumber: input.registrationNumber },
+        tx,
+      )
+      org = { id: created.organizationId, orgUserId: created.orgUserId }
+    }
+    const decision = await applyOrgDecision(tx, {
+      org: { id: org.id, name: input.name, orgUserId: org.orgUserId, ownerId: userId },
+      verify: true,
+      actorId: userId,
+      reason: "Automatic certificate check",
+      detail: { ...findings, validUntil: result.validUntil?.toISOString() ?? null },
+    })
+    if (!decision.moved) throw new Error("shop decision did not apply")
+    return { organizationId: org.id, welcomeLeaves: decision.welcomeLeaves }
+  })
+
+  if (!decided) return taken()
+
+  // An older shop's stored document from the admin days goes, as the admin
+  // route does after its decision.
+  if (recheck?.businessDocPublicId) {
+    const deleted = await destroyOrgDocument(recheck.businessDocPublicId)
+    await prisma.organization.update({
+      where: { id: recheck.id },
+      data: deleted
+        ? { businessDocPublicId: null, docDeletedAt: new Date(), docDeleteFailedAt: null }
+        : { docDeleteFailedAt: new Date() },
+    })
+  }
+
+  return ok(
+    {
+      organizationId: decided.organizationId,
+      name: input.name,
+      verificationStatus: "VERIFIED",
+      verified: true,
+      welcomeLeaves: decided.welcomeLeaves,
+      notice:
+        `${input.name} is verified. You can post as it now, and the verified badge is on its profile.` +
+        (decided.welcomeLeaves > 0 ? ` ${decided.welcomeLeaves} welcome points are in the shop's balance.` : ""),
+    },
+    { created: !recheck },
   )
 }

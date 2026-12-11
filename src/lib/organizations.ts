@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@/generated/prisma/client"
+import type { Prisma, PrismaClient } from "@/generated/prisma/client"
 import prisma from "@/lib/prisma"
 
 /**
@@ -161,13 +161,13 @@ export const ORG_REJECTION_FIX: Record<OrgRejectionReason, string> = {
   BLURRY_DOCUMENT:
     "We could not read your business document. Retake the photo in good light with the whole page in frame.",
   NAME_MISMATCH:
-    "The name on the document does not match your organisation's name on Baylo. Update one to match the other and send it again.",
+    "The details on the certificate do not match what you typed, or the owner named on it is not you. Check them and send it again.",
   EXPIRED_REGISTRATION:
-    "That registration has expired. Send a current DTI/SEC registration or barangay permit.",
+    "That registration has expired. Renew it, then send the new certificate.",
   WRONG_DOCUMENT_TYPE:
-    "We accept a DTI or SEC registration, or a barangay business permit. Send one of those.",
+    "We accept a DTI Certificate of Business Name Registration or an SEC certificate. Send one of those.",
   NOT_A_BUSINESS_DOCUMENT:
-    "That does not look like a business document. Send your DTI/SEC registration or barangay permit.",
+    "That does not look like a business document. Send your DTI or SEC certificate.",
 }
 
 export type OrgVerificationStatus = "PENDING" | "VERIFIED" | "REJECTED"
@@ -204,20 +204,29 @@ export interface OrgPostingRefusal {
  * /api/items and the sentence the phone shows before the wizard opens are the
  * same string, so they cannot drift.
  *
- * The REJECTED sentence says "contact support to resubmit" rather than just
- * "resubmit" because there is no resubmission flow yet: the only way from
- * REJECTED back to PENDING today is a person doing it by hand.
+ * The way back from PENDING or REJECTED is sending the certificate again:
+ * POST /api/v1/organizations re-checks the owner's shop (11 Dec 2026). With
+ * ID_AUTO_CHECK=0 there is no resubmit flow, so that wording says "contact
+ * support".
  */
 export function orgPostingRefusal(
   status: OrgVerificationStatus,
   rejectionReason: string | null,
 ): OrgPostingRefusal | null {
   if (status === "VERIFIED") return null
+  // Since 11 Dec 2026 a certificate is checked automatically when sent, so an
+  // older PENDING or REJECTED shop is told to send it again (POST
+  // /api/v1/organizations re-checks it); with the check off, the old wording.
+  const auto = process.env.ID_AUTO_CHECK !== "0"
+  const resend = auto
+    ? " Send a photo of your DTI or SEC certificate again and it is checked in about a minute."
+    : " Contact support to resubmit your documents."
   if (status === "PENDING") {
     return {
       code: ORG_VERIFICATION_PENDING,
-      message:
-        "Your business verification is still under review — you'll be able to post once it's approved.",
+      message: auto
+        ? "Your business is not verified yet. Send a photo of your DTI or SEC certificate and it is checked in about a minute."
+        : "Your business verification is still under review — you'll be able to post once it's approved.",
       rejectionReason: null,
     }
   }
@@ -227,8 +236,8 @@ export function orgPostingRefusal(
   return {
     code: ORG_VERIFICATION_REJECTED,
     message: reason
-      ? `Your business verification was not approved (${ORG_REJECTION_LABEL[reason]}). ${ORG_REJECTION_FIX[reason]} Contact support to resubmit your documents.`
-      : "Your business verification was not approved. Contact support to resubmit your documents.",
+      ? `Your business verification was not approved (${ORG_REJECTION_LABEL[reason]}). ${ORG_REJECTION_FIX[reason]}${resend}`
+      : `Your business verification was not approved.${resend}`,
     rejectionReason: reason,
   }
 }
@@ -541,8 +550,14 @@ export interface CreateOrganizationInput {
  */
 export async function createOrganization(
   input: CreateOrganizationInput,
+  /**
+   * The caller's transaction, when the creation must commit together with
+   * something else (the automatic check creates and verifies in one, 11 Dec
+   * 2026). Without it this opens its own.
+   */
+  db?: Prisma.TransactionClient,
 ): Promise<{ organizationId: string; orgUserId: string }> {
-  return prisma.$transaction(async (tx) => {
+  const run = async (tx: Prisma.TransactionClient) => {
     const orgUser = await tx.user.create({
       data: {
         name: input.name,
@@ -578,7 +593,8 @@ export async function createOrganization(
     })
 
     return { organizationId: organization.id, orgUserId: orgUser.id }
-  })
+  }
+  return db ? run(db) : prisma.$transaction(run)
 }
 
 /**

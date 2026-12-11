@@ -537,10 +537,14 @@ export function nextTryLine(at: Date | null): string {
   if (!at) return "You can try again soon."
   // Built by hand, not toLocaleDateString: its format depends on the server's
   // locale data. Manila is UTC+8 all year (no daylight saving).
+  return `You can try again on ${manilaDay(at)}. A different type of ID, or a sharper photo in good light, usually works.`
+}
+
+/** "18 Dec 2026", in Manila time (UTC+8 all year), built by hand so it never depends on locale data. */
+export function manilaDay(at: Date): string {
   const m = new Date(at.getTime() + 8 * 60 * 60 * 1000)
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-  const day = `${m.getUTCDate()} ${MONTHS[m.getUTCMonth()]} ${m.getUTCFullYear()}`
-  return `You can try again on ${day}. A different type of ID, or a sharper photo in good light, usually works.`
+  return `${m.getUTCDate()} ${MONTHS[m.getUTCMonth()]} ${m.getUTCFullYear()}`
 }
 
 /** What the user is told, once, in one place. */
