@@ -22,8 +22,8 @@
 //  10  a rename sent while the photo is being read never leaves an approved
 //      ID on an account whose name no longer matches it
 //  11  one person, two IDs: a second account with the same name and birth
-//      date as a verified one, sending a DIFFERENT card, is not approved
-//      automatically; it waits for an admin, and the row names the other
+//      date as a verified one, sending a DIFFERENT card, is refused
+//      automatically (409 ID_SAME_IDENTITY, 11 Dec 2026): nothing written
 //  12  a namesake with a different birth date is still approved automatically
 //
 // Run (from baylo/, with a dev server on BASE, against a scratch schema):
@@ -219,11 +219,9 @@ async function main() {
   // verified. A licence (its own number, nobody else's) passes every check.
   const s11 = await submit(copy.token, "DRIVERS_LICENCE", await renderCard("DRIVERS_LICENCE", JUAN, { number: "D11-23-905517" }))
   const [r11] = await rows(copy.id)
-  check("200, waiting for an admin (decidedBy admin)", s11.status === 200 && s11.body?.meta?.decidedBy === "admin" && s11.body?.meta?.autoApproved === false, { status: s11.status, meta: s11.body?.meta, error: s11.body?.error })
-  check("row PENDING although the check approved", r11?.status === "PENDING" && r11?.autoDecision === "APPROVED", { status: r11?.status, auto: r11?.autoDecision })
-  check("row says why and names the other account", (r11?.autoChecks as Wire)?.review?.rule === "SAME_NAME_AND_BIRTH_DATE" && ((r11?.autoChecks as Wire)?.review?.otherAccounts ?? []).includes(juan.id), (r11?.autoChecks as Wire)?.review)
-  check("photo stored for the admin", !!r11?.imagePublicId)
-  check("the licence number is claimed while pending", r11?.claimKey === hashIdNumber("D11-23-905517"))
+  check("409 ID_SAME_IDENTITY: refused automatically, no admin", s11.status === 409 && s11.body?.meta?.rule === "ID_SAME_IDENTITY", { status: s11.status, meta: s11.body?.meta, error: s11.body?.error })
+  check("nothing written: no row, no attempt spent, no photo stored", r11 === undefined, r11 && { status: r11.status, image: !!r11.imagePublicId })
+  check("the licence number is not claimed", !(await prisma.idVerification.findUnique({ where: { claimKey: hashIdNumber("D11-23-905517") }, select: { id: true } })))
 
   // ── 12 ──
   console.log("\n12  a namesake born another day is approved as before")
