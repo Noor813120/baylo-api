@@ -176,4 +176,34 @@ ok("a middle name printed as an initial never refuses", () => {
   const r = autoCheckId({ ...nid, accountName: "Juan Miguel Dela Cruz", text })
   assert.notEqual(r.reason, "NAME_MISMATCH", JSON.stringify(r.checks))
 })
+// ── 11 Dec 2026: a phone photo of a laminated card reads under the "strong"
+// bar (confidence 70). Someone else's card then came back "couldn't read"
+// every time instead of "doesn't match": a recognised card with its number
+// read is enough to say a first or last name is nowhere on it.
+const phoneRead = { ...nid, ocrConfidence: 60, numberFromPhoto: true }
+ok("phone-quality read of a stranger's card is refused on name", () => {
+  const text = nationalId("MARCH 19, 2003", "Apelyido/Last Name SANTOS Mga Pangalan/Given Names PEDRO")
+  const r = autoCheckId({ ...phoneRead, accountName: "Jumong Lars", typedNumber: extractIdNumber(text, "NATIONAL_ID")!, text })
+  assert.equal(r.reason, "NAME_MISMATCH", JSON.stringify(r.checks))
+})
+ok("phone-quality read of a relative's card is refused on name", () => {
+  const text = nationalId("JANUARY 15, 1995", "Apelyido/Last Name DELA CRUZ Mga Pangalan/Given Names MARIA")
+  const r = autoCheckId({ ...phoneRead, typedNumber: extractIdNumber(text, "NATIONAL_ID")!, text })
+  assert.equal(r.reason, "NAME_MISMATCH", JSON.stringify(r.checks))
+})
+ok("phone-quality read, glare-misread own name: still a retake", () => {
+  const text = nationalId("JANUARY 15, 1995", "Apelyido/Last Name DELA CRUZ Mga Pangalan/Given Names JUAM")
+  const r = autoCheckId({ ...phoneRead, typedNumber: extractIdNumber(text, "NATIONAL_ID")!, text })
+  assert.notEqual(r.reason, "NAME_MISMATCH", JSON.stringify(r.checks))
+})
+ok("phone-quality read, own short name dropped by OCR: still a retake", () => {
+  const text = nationalId("JANUARY 15, 1995", "Apelyido/Last Name TAN Mga Pangalan/Given Names")
+  const r = autoCheckId({ ...phoneRead, accountName: "Li Tan", typedNumber: extractIdNumber(text, "NATIONAL_ID")!, text })
+  assert.notEqual(r.reason, "NAME_MISMATCH", JSON.stringify(r.checks))
+})
+ok("phone-quality read with no number read: still a retake", () => {
+  const text = "REPUBLIKA NG PILIPINAS PAMBANSANG PAGKAKAKILANLAN Philippine Identification Card Apelyido/Last Name SANTOS Mga Pangalan/Given Names PEDRO"
+  const r = autoCheckId({ ...phoneRead, typedNumber: "", text })
+  assert.notEqual(r.reason, "NAME_MISMATCH", JSON.stringify(r.checks))
+})
 console.log(`verify-id-auto-check: all ${n} checks passed`)
