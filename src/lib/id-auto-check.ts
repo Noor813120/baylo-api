@@ -599,9 +599,14 @@ export function autoCheckId(input: AutoCheckInput): AutoCheckResult {
     p.length >= 4 && !matched.includes(p) && !words.some((w) => similarity(w, p) >= 0.6) &&
     !(mrzName && substringEdits(p.replace(/[^A-Z]/g, ""), mrzName) <= 2)
   const endsAbsent = named.length >= 2 && [named[0], named[named.length - 1]].some(clearlyAbsent)
+  // A phone photo of a laminated card reads under strongRead's confidence bar
+  // (11 Dec 2026), so a stranger's card came back "couldn't read" every time.
+  // The card recognised AND its number read is a good enough read to say a
+  // first or last name is clearly absent (the same clearlyAbsent bar).
+  const cardRead = document === "pass" && nameAreaRead(text) && (strongRead || number === "pass")
   if (parts.length && matched.length === parts.length) name = "pass"
   else if (matched.length === 0 && strongRead && document === "pass" && nameAreaRead(text)) name = "fail"
-  else if (matched.length > 0 && endsAbsent && strongRead && document === "pass" && nameAreaRead(text)) name = "fail"
+  else if (endsAbsent && cardRead) name = "fail"
 
   // 5 + 6 dates
   const dates = findDates(input.text)
