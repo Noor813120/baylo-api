@@ -210,7 +210,7 @@ export const REJECTION_LABEL: Record<RejectionReasonWire, string> = {
 /** What the submitter is told, and what to do about it. */
 export const REJECTION_FIX: Record<RejectionReasonWire, string> = {
   blurry_photo:
-    "We could not read everything on the photo. Lay the ID flat on a dark surface, fill the frame with it, and tilt the phone a little so the light does not shine off the plastic or the passport page. Check that the number you typed matches the card.",
+    "We could not read everything on the photo. Lay the ID flat on a dark surface, fill the frame with it, and tilt the phone a little so the light does not shine off the plastic or the passport page. Keep the whole ID in frame, with the name, birth date and number sharp.",
   // Also the reason for a date of birth that differs from the account's (10 Dec
   // 2026): the reason set is a frozen database enum, so the two share one.
   name_mismatch:
