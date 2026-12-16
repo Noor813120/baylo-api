@@ -4,6 +4,7 @@ import { formatReportDate, loadReportSummary, normaliseWindowDays, parseCustomRa
 import { BarChart, ColumnChart, DonutChart, RankTable, StatTile, TrendChart } from "./ReportCharts"
 import ReportControls from "./ReportControls"
 import ExportReportButton from "./ExportReportButton"
+import { ReportPrintCover, SectionHeading, reportPrintLookCss } from "./ReportPrint"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -73,7 +74,6 @@ const toLabel = formatReportDate(summary.to)
             // A4 portrait with a 14mm margin on every side. The report shell is
             // authored against a 1280px screen; paper is ~794px wide, and every
             // rule below exists to make the wide layout survive that change.
-            "@page { size: A4 portrait; margin: 14mm; }",
             "@media print {",
             "  :root { color-scheme: light; }",
             "  html, body { background: #fff !important; color: #111827 !important; }",
@@ -116,7 +116,7 @@ const toLabel = formatReportDate(summary.to)
             // fill rather than one section per page.
             "  .report-shell { max-width: 100% !important; display: block !important; gap: 6px !important; }",
             "  .report-shell > section { display: block !important; break-inside: auto !important; page-break-inside: auto !important; break-after: auto !important; page-break-after: auto !important; }",
-            "  .report-shell > section > h2 { break-after: avoid !important; page-break-after: avoid !important; margin-bottom: 5px !important; }",
+            "  .report-shell > section > .report-sh { break-after: avoid !important; page-break-after: avoid !important; margin-bottom: 5px !important; }",
             // Each section is its own two-column grid, and the card is the
             // atomic unit: break-inside: avoid so a tile or a table row is never
             // split.
@@ -170,7 +170,7 @@ const toLabel = formatReportDate(summary.to)
             // so shrinking them for the narrow print column is a CSS height
             // override, not a layout change -- nothing about the SVG's own
             // coordinate system needs to know it's printing.
-            "  .report-trend-chart svg { height: 115px !important; }",
+            "  .report-trend-chart svg { height: 170px !important; overflow: visible !important; }",
             "  .report-column-plot { height: 90px !important; }",
             // ColumnChart opts out of the BarChart row rules above: its bars
             // are flex shares of the plot and its labels sit under them. It
@@ -204,23 +204,18 @@ const toLabel = formatReportDate(summary.to)
             "  table, tbody, thead { break-inside: auto; page-break-inside: auto; }",
             "  tr { break-inside: avoid !important; page-break-inside: avoid !important; }",
             // (report-shell sizing is set once, above)
-            "  .report-print-header { display: block !important; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid rgba(17,24,39,.14); }",
-            "  .report-print-header p { margin: 0; font-size: 11px; color: #4b5563; line-height: 1.45; }",
-            // The masthead repeats "Generated ..." a second time; the print
-            // header already carries it, so on paper the duplicate is dropped.
-            "  .report-head > div > p:last-child { display: none !important; }",
             "  @supports (font: -apple-system-body) { body { font-synthesis-weight: none; } }",
             "}",
+            // The Baylo look for the PDF: cover, section headings, chart
+            // palette and the running footer. See ReportPrint.tsx.
+            ...reportPrintLookCss("Baylo · Platform report · " + summary.windowLabel),
           ].join("\n"),
         }}
       />
 
       {/* ── Header ──────────────────────────── */}
-      <div className="report-print-header" style={{ display: "none" }}>
-        <p>
-          <strong>Period:</strong> {summary.windowLabel} ({fromLabel} to {toLabel}) · <strong>Generated:</strong> {generatedLabel}
-        </p>
-      </div>
+      {/* On paper the cover replaces the masthead below; see ReportPrint.tsx. */}
+      <ReportPrintCover periodLabel={summary.windowLabel} rangeLabel={fromLabel + " – " + toLabel} generatedLabel={generatedLabel} />
       <div className="report-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 16, flexWrap: "wrap" }}>
         <div style={{ minWidth: 0 }}>
           <h1 style={{ fontSize: 30, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--adm-text)" }}>Platform reports</h1>
@@ -249,7 +244,7 @@ const toLabel = formatReportDate(summary.to)
 
       {/* ── Community ───────────────────────── */}
       <section>
-        <h2 style={sectionHeading}>Community</h2>
+        <SectionHeading n={1} title="Community" note="Accounts, listings and trades on the platform" />
         <div className="report-grid" style={gridStyle}>
           <StatTile label="Live accounts" value={t.users} hint={t.admins + " admin / staff"} />
           <StatTile label="New accounts" value={t.newUsersInWindow} hint={"registered in " + summary.windowLabel.toLowerCase()} />
@@ -262,7 +257,7 @@ const toLabel = formatReportDate(summary.to)
 
       {/* ── Safety ──────────────────────────── */}
       <section>
-        <h2 style={sectionHeading}>Safety and moderation</h2>
+        <SectionHeading n={2} title="Safety and moderation" note="Reports, ID checks and appeals" />
         <div className="report-grid" style={gridStyle}>
           <StatTile label="Reports filed" value={t.reportsInWindow} hint={"in " + summary.windowLabel.toLowerCase()} />
           <StatTile label="Reports resolved" value={t.reportsResolvedInWindow} hint={"in " + summary.windowLabel.toLowerCase()} />
@@ -280,7 +275,7 @@ const toLabel = formatReportDate(summary.to)
 
       {/* ── Trend ───────────────────────────── */}
       <section>
-        <h2 style={sectionHeading}>Trend</h2>
+        <SectionHeading n={3} title="Trend" note="How growth and moderation load moved, month by month" />
         <div className="report-grid" style={gridStyle}>
           <TrendChart
             title="New accounts vs. reports filed, per month"
@@ -306,7 +301,7 @@ const toLabel = formatReportDate(summary.to)
 
       {/* ── Meetup hubs ─────────────────────── */}
       <section>
-        <h2 style={sectionHeading}>Safe-Zone meetups</h2>
+        <SectionHeading n={4} title="Safe-Zone meetups" note="Where traders arrange to meet" />
         <div className="report-grid" style={gridStyle}>
           <StatTile label="Active hubs" value={t.hubsActive} hint={t.hubsInactive + " inactive"} />
           <ColumnChart
@@ -328,7 +323,7 @@ const toLabel = formatReportDate(summary.to)
       </section>
 
       <section>
-        <h2 style={sectionHeading}>Hub ranking and location</h2>
+        <SectionHeading n={5} title="Hub ranking and location" note="The most chosen hubs and the busiest cities" />
         <div className="report-grid" style={gridStyle}>
           <RankTable
             title="Most chosen hubs"
@@ -349,7 +344,7 @@ const toLabel = formatReportDate(summary.to)
 
       {/* ── Listings ────────────────────────── */}
       <section>
-        <h2 style={sectionHeading}>Listings</h2>
+        <SectionHeading n={6} title="Listings" note="What the marketplace holds" />
         <div className="report-grid" style={gridStyle}>
           <StatTile label="Posted in period" value={t.listingsInWindow} hint={summary.windowLabel.toLowerCase()} />
           <ColumnChart
@@ -378,7 +373,7 @@ const toLabel = formatReportDate(summary.to)
 
       {/* ── Trust ───────────────────────────── */}
       <section>
-        <h2 style={sectionHeading}>Trust and quality</h2>
+        <SectionHeading n={7} title="Trust and quality" note="Ratings, ID approvals and appeals" />
         <div className="report-grid" style={gridStyle}>
           <StatTile
             label="Average trade rating"
@@ -399,7 +394,7 @@ const toLabel = formatReportDate(summary.to)
 
       {/* ── Staff ───────────────────────────── */}
       <section>
-        <h2 style={sectionHeading}>Staff activity</h2>
+        <SectionHeading n={8} title="Staff activity" note="The work the admin console did in the period" />
         <div className="report-grid" style={gridStyle}>
           <BarChart
             title="Admin actions"
@@ -433,7 +428,7 @@ const toLabel = formatReportDate(summary.to)
         </div>
       </section>
 
-      <p style={{ fontSize: 12, color: "var(--adm-text-muted)", lineHeight: 1.6 }}>
+      <p className="report-footnote" style={{ fontSize: 12, color: "var(--adm-text-muted)", lineHeight: 1.6 }}>
         Read-only report. Nothing on this page changes a record, so nothing here writes an audit
         row. Open queues and all-time totals do not move with the period selector; everything else
         does. The figures are live as of {generatedLabel} and will differ if the page is reloaded.
@@ -442,16 +437,6 @@ const toLabel = formatReportDate(summary.to)
   )
 }
 
-const sectionHeading: React.CSSProperties = {
-  fontSize: 22,
-  fontWeight: 700,
-  marginBottom: 14,
-  lineHeight: 1.25,
-  breakAfter: "avoid",
-  pageBreakAfter: "avoid",
-  overflow: "visible",
-  color: "var(--adm-text)",
-}
 
 /**
  * minmax(min(100%, 330px), 1fr) rather than a plain minimum: without the
